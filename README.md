@@ -1,5 +1,7 @@
 # BIRD-SQL Overall Agent
 
+中文版：[README.zh-CN.md](README.zh-CN.md)
+
 Text-to-SQL agent workspace for the **BIRD-SQL Overall** leaderboard, using a
 closed-source LLM API (`anthropic/claude-opus-5.5` through OpenRouter).
 

@@ -1,5 +1,7 @@
 # reference_v0.4: Schema Router + Answer Contract Pipeline
 
+中文版（优化对比与 265 题验证结果）：[README.zh-CN.md](README.zh-CN.md)
+
 This directory contains the frozen `v0.4-contract` research pipeline used for
 the remaining baseline-wrong Dev questions.
 
