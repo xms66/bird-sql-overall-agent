@@ -1,0 +1,184 @@
+# BIRD-SQL Overall Agent
+
+Text-to-SQL agent workspace for the **BIRD-SQL Overall** leaderboard, using a
+closed-source LLM API (`anthropic/claude-opus-5.5` through OpenRouter).
+
+This repository contains two related versions:
+
+| Component | Version | Status | Purpose |
+|---|---|---|---|
+| `keen_overall/` | `v4.1` | Production / submission baseline | Multi-turn tool-using agent that solves a question and returns a verified SQL statement |
+| `reference_v0.4/` | `v0.4-contract` | Frozen research reference | Schema Router, answer contracts, forced hypotheses, execution diagnostics, result clustering, and Opus judging |
+
+`reference_v0.4` is not yet merged into the production `keen_overall` agent.
+It is the current reference implementation used to evaluate and prioritize
+the next production improvements.
+
+## Current status
+
+### Production agent (`keen_overall v4.1`)
+
+- Model: `anthropic/claude-opus-5.5` via OpenRouter
+- Tools: read-only `sqlite_query`, `sqlite_peek`, `bm25_search_sqlite`
+- Checkpoint A (3 BIRD-train demonstrations): **83.51 Dev EX**
+- Checkpoint B (no demonstration examples): **81.94 Dev EX**
+- Every accepted SQL is executed before submission.
+- The checkpoint is selected with `--checkpoint A` or `--checkpoint B`.
+
+### Reference optimization pipeline (`v0.4-contract`)
+
+Evaluated on the remaining **265 baseline-wrong Dev questions** (275 baseline
+errors minus the 10-question development set):
+
+| Metric | Original Dev gold | Cleaned Dev1106 gold |
+|---|---:|---:|
+| Evaluated questions | 265 | 226 available |
+| Any candidate correct | 80/265 (30.19%) | 110/226 (48.67%) |
+| Final judged answer correct | 43/265 (16.23%) | 76/226 (33.63%) |
+| Cost | $54.54 total (~$0.206/question) | Same candidate pool |
+
+The main finding is that candidate generation is no longer the primary
+bottleneck: the current judge selected only 43 of 80 recoverable original-Dev
+answers and 76 of 110 recoverable cleaned-Dev answers. Selector improvement is
+the top priority in the next iteration.
+
+See [docs/VERSION_STATUS.md](docs/VERSION_STATUS.md) for full metrics and
+known limitations.
+
+## Architecture
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the detailed description
+and the three diagram files in [docs/diagrams](docs/diagrams).
+
+![End-to-end architecture](docs/diagrams/01_end_to_end_architecture.png)
+
+The production agent is a multi-turn, verification-first tool loop. The v0.4
+reference adds an explicit contract-and-hypothesis layer:
+
+```text
+Question + Evidence + Full M-Schema
+  -> Schema Router + bounded Expanded Schema
+  -> Answer Contract + semantic/bridge/literal/domain hypotheses
+  -> Opus multi-route SQL generation
+  -> read-only execution + contract diagnostics
+  -> deterministic NULL variant / gated contract repair
+  -> result-cluster deduplication
+  -> Opus judge -> final SQL
+```
+
+Gold SQL is never provided to inference, repair, or judging; it is used only
+for offline scoring.
+
+## Repository layout
+
+```text
+keen_overall/                 Production BIRD Overall agent (v4.1)
+  run.py                      preflight / prep / run / export
+  agent.py                    multi-turn Opus agent and final SQL selection
+  vendor/                     Prompt builder, SQLite tools, M-Schema generator
+  data/train_examples.jsonl   BIRD-train examples used by Checkpoint A
+
+reference_v0.4/               Frozen Schema Router / contract reference pipeline
+  schema_router_v2_experiment.py
+  schema_router_v3_opus_only.py
+  schema_router_v4_contracts_opus_only.py
+  batch_run_v4_remaining265.py
+  prepare_v4_remaining265.py
+  summarize_v4_remaining265.py
+
+docs/
+  ARCHITECTURE.md
+  VERSION_STATUS.md
+  EXPERIMENTS.md
+  diagrams/
+
+.env.example
+.gitignore
+requirements.txt
+```
+
+## Quick start: production agent
+
+Requirements: Python 3.11, read-only BIRD SQLite databases, and an OpenRouter
+API key.
+
+```bash
+python3.11 -m venv .venv
+. .venv/bin/activate
+pip install -r requirements.txt
+export OPENROUTER_API_KEY="your-key"
+
+python keen_overall/run.py preflight
+python keen_overall/run.py prep \
+  --db-root /path/to/test_databases \
+  --out work/mschema
+
+python keen_overall/run.py run \
+  --checkpoint B \
+  --questions /path/to/test.json \
+  --db-root /path/to/test_databases \
+  --schema-dir work/mschema \
+  --out work/run_B
+
+python keen_overall/run.py export \
+  --questions /path/to/test.json \
+  --out work/run_B \
+  --name test
+```
+
+More command details are in [keen_overall/README.md](keen_overall/README.md).
+
+## Quick start: v0.4 reference pipeline
+
+The reference pipeline expects external BIRD Dev files, M-Schema files, and
+SQLite databases; these are intentionally not committed to this repository.
+Place them under `reference_v0.4/data/` or pass the path arguments directly.
+
+```bash
+export OPENROUTER_API_KEY="your-key"
+export BIRD_DEV_PATH=/path/to/dev.json
+export BIRD_CLEANED_DEV_PATH=/path/to/dev_20251106.json
+export BIRD_MSCHEMA_ROOT=/path/to/mschema
+export BIRD_DB_ROOT=/path/to/databases
+
+python reference_v0.4/schema_router_v4_contracts_opus_only.py \
+  --indices 81,130,259 \
+  --output runs/v4_smoke.jsonl
+```
+
+For the resumable batch runner:
+
+```bash
+python reference_v0.4/prepare_v4_remaining265.py \
+  --per-question /path/to/baseline_per_question.jsonl \
+  --dev "$BIRD_DEV_PATH" \
+  --cleaned "$BIRD_CLEANED_DEV_PATH" \
+  --run-dir runs/v4_remaining265
+
+python reference_v0.4/batch_run_v4_remaining265.py \
+  --run-dir runs/v4_remaining265
+```
+
+## Data and security
+
+- No API keys, private keys, or `.env` files are tracked.
+- No BIRD test databases or private query results are included.
+- `keen_overall/data/train_examples.jsonl` contains BIRD-train question/SQL
+  examples required by Checkpoint A.
+- BIRD Dev/Test databases and `dev.json` must be supplied externally.
+- Inference and repair never receive gold SQL. Gold is only used in offline
+  evaluation.
+
+## Roadmap
+
+The immediate engineering focus is:
+
+1. Selector and judge improvements (result consensus, dual-order pairwise
+   judging, confidence-gated overrides).
+2. Candidate budget reduction and gating of repair/NULL overrides based on
+   measured benefit.
+3. Integrating the validated v0.4 mechanisms into `keen_overall` while keeping
+   the current production checkpoints reproducible.
+
+See [docs/VERSION_STATUS.md](docs/VERSION_STATUS.md) and
+[docs/EXPERIMENTS.md](docs/EXPERIMENTS.md).

@@ -1,0 +1,61 @@
+flowchart TD
+  subgraph OFFLINE["离线数据与评测准备"]
+    DB["SQLite 数据库<br/>只读"] --> MS["M-Schema<br/>表列 / PK-FK / Profile / Domain"]
+    DEV["原始 Dev / Dev1106 / Baseline Wrong 275"] --> IDX["题级清单与 gold<br/>gold 仅用于评分"]
+  end
+
+  subgraph INPUT["题级输入与路由"]
+    Q["Question + Evidence + db_id"] --> R["Opus Schema Router<br/>required tables / columns + ambiguity"]
+    MS --> R
+  end
+
+  R --> MIN["Minimal Schema<br/>required + PK-FK closure"]
+  R --> EXP["Bounded Expanded Schema<br/>额外表 ≤ 3，问题词加权"]
+  R --> AMB["Ranked Ambiguity Groups"]
+
+  Q --> AC["Answer Contract<br/>基数 / yes-no / NULL / tie-break / 实体粒度 / 前缀"]
+  EXP --> AC
+  AMB --> HYP["Hypothesis Planner"]
+  AC --> HYP
+  HYP --> H0["语义歧义字段假设"]
+  HYP --> H1["桥接路径假设"]
+  HYP --> H2["姓名前缀与整词假设"]
+  HYP --> H3["Observed Domain 领域值假设"]
+
+  MIN --> GEN["Opus SQL Generator<br/>temperature = 0"]
+  EXP --> GEN
+  H0 --> GEN
+  H1 --> GEN
+  H2 --> GEN
+  H3 --> GEN
+
+  GEN --> EXE["Readonly SQLite Executor<br/>执行结果 / result signature"]
+  EXE --> DIAG["Contract Diagnostics<br/>行数 / yes-no / NULL 过滤 / tie-break"]
+  DIAG --> FIX["Fallback Repair<br/>确定性 NULL 变体 + 最多 2 次契约修复"]
+  DIAG --> CLUSTER["Result-Cluster Dedup<br/>相同执行结果只保留一个代表"]
+  FIX --> CLUSTER
+
+  CLUSTER --> JUDGE["Opus Judge<br/>temperature = 0<br/>Contract + Full M-Schema + Result Clusters"]
+  AC --> JUDGE
+  MS --> JUDGE
+  JUDGE --> OUT["Final SQL / Prediction"]
+  OUT --> SCORE["Offline Scoring<br/>Original Dev / Dev1106"]
+  IDX --> SCORE
+
+  subgraph CONTROL["工程控制面"]
+    CP["Checkpoint / Resume<br/>原子 item + status + cost"]
+    LOG["Logs / progress / manifest"]
+  end
+  EXE -.-> CP
+  JUDGE -.-> LOG
+
+  subgraph ROADMAP["已评估、待接入 W2-W4"]
+    SEL["Tournament / 双顺序 Pairwise Selector"]
+    GATE["Confidence Gate + Candidate Budget"]
+    FULL["Low-Confidence Full-Schema Fallback"]
+    TOOLS["BM25 / peek 类型化修复"]
+    SEM["column_meaning / 短长字段语义层"]
+    MUT["Held-out / Mutation Suite"]
+  end
+  CLUSTER -.-> SEL
+  SEL -.-> JUDGE

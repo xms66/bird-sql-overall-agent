@@ -1,0 +1,42 @@
+.env
+.env.*
+!.env.example
+
+# Secrets and credentials
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Local runs and generated outputs
+work/
+runs/
+output/
+tmp/
+*.log
+
+# Databases and local evaluation data
+*.sqlite
+*.sqlite3
+*.db
+reference_v0.4/data/dev.json
+reference_v0.4/data/dev_20251106.json
+reference_v0.4/data/baseline_per_question.jsonl
+reference_v0.4/data/mschema/
+reference_v0.4/data/databases/
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

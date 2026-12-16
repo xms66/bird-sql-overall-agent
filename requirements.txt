@@ -1,0 +1,4 @@
+# Python 3.11. CPU-only API agent; versions match the production reference run.
+openai==3.35.1
+sqlglot==30.23.0
+tiktoken==0.14.0
