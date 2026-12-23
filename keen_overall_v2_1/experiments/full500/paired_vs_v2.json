@@ -1,0 +1,148 @@
+{
+  "generated_at": "2026-12-23T03:54:27.014767+00:00",
+  "question_count": 500,
+  "old_v2_correct": 382,
+  "new_v2_1_correct": 400,
+  "net_gain": 18,
+  "both_correct": 359,
+  "only_new_correct_indices": [
+    5,
+    7,
+    30,
+    40,
+    41,
+    48,
+    77,
+    79,
+    80,
+    82,
+    84,
+    86,
+    92,
+    93,
+    98,
+    107,
+    108,
+    152,
+    153,
+    154,
+    174,
+    179,
+    190,
+    212,
+    221,
+    230,
+    273,
+    274,
+    283,
+    287,
+    291,
+    301,
+    374,
+    384,
+    397,
+    401,
+    404,
+    418,
+    445,
+    456,
+    457
+  ],
+  "only_new_correct_count": 41,
+  "only_old_correct_indices": [
+    4,
+    26,
+    36,
+    67,
+    104,
+    127,
+    148,
+    149,
+    165,
+    187,
+    211,
+    220,
+    235,
+    300,
+    304,
+    306,
+    323,
+    387,
+    392,
+    420,
+    438,
+    448,
+    483
+  ],
+  "only_old_correct_count": 23,
+  "both_wrong_count": 77,
+  "accuracy_old_pct": 76.4,
+  "accuracy_new_pct": 80.0,
+  "recovered_by_old_failure_category": {
+    "schema_or_join": 6,
+    "output_contract_or_format": 10,
+    "aggregation_or_grain": 18,
+    "numeric_precision_or_gold": 1,
+    "gold_or_question_ambiguity": 6
+  },
+  "regressed_by_new_failure_category": {
+    "output_contract_or_format": 5,
+    "aggregation_or_grain": 11,
+    "schema_or_join": 3,
+    "gold_or_question_ambiguity": 4
+  },
+  "plan_available": {
+    "old": 432,
+    "new": 498
+  },
+  "plan_retry_attempts": 84,
+  "plan_retry_successes": 80,
+  "inloop": {
+    "triggered_rows": 4,
+    "attempts": 6,
+    "issue_codes": {
+      "single_row_contract_violation": 2,
+      "deterministic_tiebreak_missing": 5
+    },
+    "triggered_rows_that_recovered": [],
+    "triggered_rows_that_regressed": []
+  },
+  "statuses": {
+    "old": {
+      "ok": 499,
+      "fallback": 1
+    },
+    "new": {
+      "ok": 499,
+      "fallback": 1
+    }
+  },
+  "tokens_and_cost": {
+    "old": {
+      "api_calls": 2818,
+      "cache_miss_input": 7097295,
+      "cache_hit_input": 23094528,
+      "cache_write_input": 0,
+      "output": 3586540,
+      "estimated_cny_offpeak": 21.9053,
+      "estimated_cny_peak": 43.8107,
+      "estimated_cny_range": [
+        21.9053,
+        43.8107
+      ]
+    },
+    "new": {
+      "api_calls": 2499,
+      "cache_miss_input": 4386205,
+      "cache_hit_input": 25725307,
+      "cache_write_input": 0,
+      "output": 3233574,
+      "estimated_cny_offpeak": 17.835,
+      "estimated_cny_peak": 35.67,
+      "estimated_cny_range": [
+        17.835,
+        35.67
+      ]
+    }
+  }
+}

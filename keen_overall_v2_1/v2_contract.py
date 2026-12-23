@@ -1,9 +1,10 @@
-"""Gold-free plan, answer-contract, and risk-audit helpers for keen_overall_v2.
+"""Gold-free plan, answer-contract, and verification helpers for keen_overall_v2.1.
 
-These helpers do not replace the original tool-using agent. They only add:
+These helpers do not replace the original tool-using agent. They add:
 1. a structured pre-SQL plan;
 2. a compact answer contract derived from the question and Evidence;
-3. deterministic risk detection and an independent auditor for high-risk SQL.
+3. deterministic in-loop verification facts and evidence probes;
+4. an optional legacy post-hoc auditor for ablation.
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ except Exception:  # pragma: no cover
 PLANNER_SYSTEM = """You are a database-question planner for SQLite BIRD questions.
 Use only the question, Evidence, Answer Contract, and supplied M-Schema. Do not write SQL.
 Use exact schema names. If a name or value is uncertain, put a concrete read-only probe request
-in db_probes instead of inventing it.
+in db_probes and list the assumption in hypotheses_to_verify instead of presenting it as fact.
 Return one strict JSON object with these keys:
 {
   "entities": ["..."],
@@ -37,6 +38,7 @@ Return one strict JSON object with these keys:
   "order_and_tiebreak": ["..."],
   "null_and_format": ["..."],
   "ambiguities": ["..."],
+  "hypotheses_to_verify": ["assumptions that need database evidence"],
   "db_probes": ["..."],
   "plan_summary": "one concise paragraph"
 }"""
@@ -126,8 +128,14 @@ def build_answer_contract(question: str, evidence: str) -> dict[str, Any]:
     )
     multi_output = bool(
         re.search(
-            r"\b(for each|list (?:them )?all|list all|return all|give me all|"
-            r"several .*?tie|if .*?tie|no ranking needed)\b",
+            r"\b(for each|for every|one row per|a row per|broken down by|"
+            r"grouped by|give (?:me )?each|give each|show each|list (?:them )?all|"
+            r"list all|return all|give me all|several .*?tie|if .*?tie|"
+            r"no ranking needed|one line for|of each|"
+            r"(?:list|give|return|show|provide)\s+(?:me\s+)?(?:the\s+)?(?:top\s+)?"
+            r"(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|"
+            r"eleven|twelve|twenty|hundred)|"
+            r"(?:list|give|return|show|provide).*?\bevery\b)\b",
             ql,
         )
     )
@@ -314,6 +322,7 @@ PLAN_KEYS = (
     "order_and_tiebreak",
     "null_and_format",
     "ambiguities",
+    "hypotheses_to_verify",
     "db_probes",
     "plan_summary",
 )
@@ -346,8 +355,11 @@ def prompt_appendix(
     parts.append(
         "=== V2 EXECUTION RULES ===\n"
         "Before final_answer, execute the final SQL with sqlite_query and inspect columns, row count, "
-        "and sample rows. Audit it against the Answer Contract and plan. Prefer a verified query "
-        "over multiple unverified attempts."
+        "and sample rows. Treat plan statements as hypotheses unless confirmed by database observations. "
+        "Audit it against the Answer Contract and plan. A deterministic verifier will run before "
+        "final_answer; if it finds an objective contract, plan, grain, or empty-result conflict, "
+        "you will receive a V2 VERIFICATION FEEDBACK observation and may continue the same trajectory "
+        "to repair it. Prefer a verified query over multiple unverified attempts."
     )
     return "\n\n".join(parts)
 
@@ -467,7 +479,16 @@ def contract_violations(
     ):
         flags.append("unstated_null_filter")
     if contract["deterministic_tiebreak"] and re.search(r"\bgroup\s+by\b", sql_l):
-        if not re.search(r"\blimit\s+1\b", sql_l) or _order_key_count(sql) < 2:
+        # A ROW_NUMBER ranking with an explicit secondary key is a valid
+        # deterministic tie-break even when the outer query pivots the ranked
+        # rows into one output row (and therefore has LIMIT 3 or no LIMIT 1).
+        window_rank = bool(
+            re.search(r"\brow_number\s*\(\s*\)\s+over\s*\(", sql_l)
+            and _order_key_count(sql) >= 2
+        )
+        if not window_rank and (
+            not re.search(r"\blimit\s+1\b", sql_l) or _order_key_count(sql) < 2
+        ):
             flags.append("deterministic_tiebreak_missing")
     if contract.get("one_line_output"):
         has_newline = any(
@@ -595,3 +616,408 @@ def normalize_audit(obj: dict[str, Any] | None) -> dict[str, Any] | None:
         "revised_sql": revised,
         "reason": str(obj.get("reason") or "")[:1000],
     }
+
+
+# --------------------------------------------------------------------------- v2.1
+# Deterministic in-loop verifier helpers. These functions only report objective
+# facts and evidence probes; they never rewrite SQL or read gold.
+
+
+def schema_metadata(schema_text: str) -> dict[str, Any]:
+    """Parse compact column-type/PK/FK metadata from M-Schema text."""
+    meta: dict[str, Any] = {"tables": {}, "fks": []}
+    chunks = re.split(r"(?=^# Table: )", schema_text or "", flags=re.M)
+    for chunk in chunks:
+        match = re.match(r"# Table:\s*([^\s|]+)", chunk)
+        if not match:
+            continue
+        table = match.group(1).strip("`\"[]")
+        pk_match = re.search(r"\[Table Summary\][^\n]*\bPK=([^;\n]+)", chunk)
+        pks = []
+        if pk_match:
+            pks = [
+                item.strip().strip("`\"[]")
+                for item in pk_match.group(1).split(",")
+                if item.strip()
+            ]
+        columns: set[str] = set()
+        types: dict[str, str] = {}
+        for line in chunk.splitlines():
+            col_match = re.match(r"^  ([^:\n]+):\s*([A-Za-z0-9_]+)", line)
+            if col_match:
+                column = col_match.group(1).strip("`\"[]")
+                columns.add(column)
+                types[column.lower()] = col_match.group(2).upper()
+        meta["tables"][table] = {"pk": pks, "columns": columns, "types": types}
+
+    if "[Foreign Keys]" in (schema_text or ""):
+        fk_section = (schema_text or "").split("[Foreign Keys]", 1)[1]
+        for line in fk_section.splitlines():
+            fk_match = re.match(
+                r"^\s*([^\s.]+)\.([^\s=]+)\s*=\s*([^\s.]+)\.([^\s]+)",
+                line,
+            )
+            if not fk_match:
+                continue
+            left_t, left_c, right_t, right_c = fk_match.groups()
+            if left_t in meta["tables"] and right_t in meta["tables"]:
+                meta["fks"].append(
+                    {
+                        "left_table": left_t,
+                        "left_column": left_c.strip("`\"[]"),
+                        "right_table": right_t,
+                        "right_column": right_c.strip("`\"[]"),
+                    }
+                )
+    return meta
+
+
+def plan_literal_mismatches(
+    plan: dict[str, Any] | None,
+    sql: str,
+) -> list[dict[str, Any]]:
+    """Find quoted filter literals in the plan that do not appear in final SQL."""
+    issues: list[dict[str, Any]] = []
+    if not plan:
+        return issues
+    sql_l = (sql or "").lower()
+
+    def singleton_word(word: str) -> str:
+        word = word.lower()
+        if word.endswith("ies") and len(word) > 3:
+            return word[:-3] + "y"
+        if word.endswith("s") and not word.endswith("ss") and len(word) > 3:
+            return word[:-1]
+        return word
+
+    def normalized_text(text: str) -> str:
+        return " ".join(singleton_word(token) for token in text.split())
+
+    def literal_present(value: str) -> bool:
+        value_l = value.strip().lower()
+        if not value_l:
+            return True
+        if value_l in sql_l:
+            return True
+        if value_l.isdigit():
+            stripped = value_l.lstrip("0") or "0"
+            if re.search(rf"(?<!\d){re.escape(stripped)}(?!\d)", sql_l):
+                return True
+        sql_tokens = re.findall(r"[a-z0-9]+", sql_l)
+        sql_norm = " ".join(singleton_word(token) for token in sql_tokens)
+        value_norm = normalized_text(value_l)
+        if value_norm and value_norm in sql_norm:
+            return True
+        return False
+
+    for filter_text in plan.get("filters") or []:
+        if not isinstance(filter_text, str):
+            continue
+        if not re.search(r"(?:=|\blike\b|\bilike\b|\bin\b)", filter_text, re.I):
+            continue
+        if re.search(
+            r"\b(verify|confirm\w*|until|probe|likely|optional(?:ly)?|if|unless|"
+            r"candidate|may|might|alternative|whether|do not add|treat|"
+            r"interpret|consider|restrict|keep only|exclude|check|recommend|"
+            r"only as)\b",
+            filter_text,
+            re.I,
+        ):
+            continue
+        values = [
+            value.strip()
+            for value in re.findall(r"['\"]([^'\"]{1,120})['\"]", filter_text)
+            if value.strip() and value.strip().lower() not in {"null", "none", "true", "false"}
+        ]
+        if not values:
+            continue
+        if any(literal_present(value) for value in values):
+            continue
+        issues.append(
+            {
+                "code": "plan_literal_missing",
+                "values": values[:4],
+                "filter": filter_text[:220],
+                "message": (
+                    "Plan filter references literal(s) "
+                    + ", ".join(repr(value) for value in values[:4])
+                    + " but final SQL does not contain them."
+                ),
+            }
+        )
+        if len(issues) >= 3:
+            break
+    return issues
+
+
+def _sql_table_map(tree) -> tuple[list[str], dict[str, str]]:
+    cte_names = {cte.alias_or_name for cte in tree.find_all(exp.CTE)}
+    table_names: list[str] = []
+    alias_to_table: dict[str, str] = {}
+    for table in tree.find_all(exp.Table):
+        name = table.name
+        if not name or name in cte_names:
+            continue
+        if name not in table_names:
+            table_names.append(name)
+        alias = (table.alias_or_name or name).lower()
+        alias_to_table[alias] = name
+        alias_to_table[name.lower()] = name
+    return table_names, alias_to_table
+
+
+def join_amplification_probes(
+    sql: str,
+    schema_text: str,
+) -> list[dict[str, Any]]:
+    """Build read-only count probes for simple aggregate JOIN queries.
+
+    Returns a pair of probe queries when a simple SELECT has:
+    - at least one JOIN;
+    - at least one non-DISTINCT aggregate;
+    - a simple base table with a single PK.
+    The caller executes the probes and compares joined rows vs distinct entities.
+    """
+    if not _HAS_SQLGLOT or not sql:
+        return []
+    try:
+        tree = sqlglot.parse_one(sql, read="sqlite")
+        if not isinstance(tree, exp.Select):
+            return []
+        if tree.args.get("with_") or tree.args.get("having"):
+            return []
+        joins = tree.args.get("joins") or []
+        if not joins or len(joins) > 4:
+            return []
+        aggregates = list(tree.find_all(exp.AggFunc))
+        if not aggregates:
+            return []
+        # Fan-out matters for AVG (which silently double-counts entities) and
+        # raw COUNT(*). SUM(column)/COUNT(column) over a deliberately joined
+        # child relation can be correct and produced false positives in
+        # calibration, so do not use those as feedback signals.
+        risky_aggregates = [
+            agg
+            for agg in aggregates
+            if isinstance(agg, exp.Avg)
+            or (
+                isinstance(agg, exp.Count)
+                and isinstance(agg.this, exp.Star)
+            )
+        ]
+        if not risky_aggregates:
+            return []
+        from_clause = tree.args.get("from_")
+        if not from_clause or not isinstance(from_clause.this, exp.Table):
+            return []
+        base_table = from_clause.this.name
+        base_alias = from_clause.this.alias_or_name or base_table
+        meta = schema_metadata(schema_text)
+        table_meta = meta["tables"].get(base_table)
+        if not table_meta or len(table_meta.get("pk") or []) != 1:
+            return []
+        pk = table_meta["pk"][0]
+
+        joined = tree.copy()
+        for key in ("group", "having", "order", "limit", "offset", "distinct"):
+            if key in joined.args:
+                joined.set(key, None)
+        joined.set(
+            "expressions",
+            [exp.alias_(exp.Count(this=exp.Star()), "_joined_rows")],
+        )
+        entities = joined.copy()
+        entities.set(
+            "expressions",
+            [
+                exp.alias_(
+                    exp.Count(
+                        this=exp.Distinct(
+                            expressions=[exp.column(pk, table=base_alias)]
+                        )
+                    ),
+                    "_entity_rows",
+                )
+            ],
+        )
+        return [
+            {
+                "base_table": base_table,
+                "base_alias": base_alias,
+                "pk": pk,
+                "joined_sql": joined.sql(dialect="sqlite"),
+                "entity_sql": entities.sql(dialect="sqlite"),
+            }
+        ]
+    except Exception:
+        return []
+
+
+def numeric_value_profile_probes(
+    sql: str,
+    schema_text: str,
+    contract: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Profile NULL/zero/negative/positive counts for IS NOT NULL columns."""
+    if not _HAS_SQLGLOT or not (
+        contract.get("known_value_check") or contract.get("activity_measure_check")
+    ):
+        return []
+    try:
+        tree = sqlglot.parse_one(sql, read="sqlite")
+        _, alias_map = _sql_table_map(tree)
+        meta = schema_metadata(schema_text)
+        targets: list[tuple[str, str]] = []
+        for node in tree.walk():
+            if not (
+                isinstance(node, exp.Not)
+                and isinstance(node.this, exp.Is)
+                and isinstance(node.this.expression, exp.Null)
+            ):
+                continue
+            column = node.this.this
+            if not isinstance(column, exp.Column):
+                continue
+            table = alias_map.get((column.table or "").lower())
+            if not table:
+                matches = [
+                    name
+                    for name, info in meta["tables"].items()
+                    if column.name in info["columns"]
+                ]
+                if len(matches) == 1:
+                    table = matches[0]
+            normalized_types = meta["tables"].get(table, {}).get("types") or {}
+            column_type = normalized_types.get(column.name.lower(), "")
+            is_numeric = any(
+                token in column_type
+                for token in ("INT", "REAL", "NUM", "FLOAT", "DOUBLE", "DECIMAL")
+            )
+            if table and is_numeric and (table, column.name) not in targets:
+                targets.append((table, column.name))
+            if len(targets) >= 2:
+                break
+
+        probes = []
+        for table, column in targets:
+            q_col = '"' + column.replace('"', '""') + '"'
+            q_table = '"' + table.replace('"', '""') + '"'
+            probe_sql = (
+                "SELECT COUNT(*) AS total, "
+                f"SUM(CASE WHEN {q_col} IS NULL THEN 1 ELSE 0 END) AS n_null, "
+                f"SUM(CASE WHEN {q_col} = 0 THEN 1 ELSE 0 END) AS n_zero, "
+                f"SUM(CASE WHEN {q_col} < 0 THEN 1 ELSE 0 END) AS n_neg, "
+                f"SUM(CASE WHEN {q_col} > 0 THEN 1 ELSE 0 END) AS n_pos "
+                f"FROM {q_table}"
+            )
+            probes.append(
+                {
+                    "table": table,
+                    "column": column,
+                    "sql": probe_sql,
+                }
+            )
+        return probes
+    except Exception:
+        return []
+
+
+def empty_result_probes(
+    sql: str,
+    max_conditions: int = 4,
+) -> list[dict[str, Any]]:
+    """Build count probes that remove or isolate each top-level WHERE conjunct."""
+    if not _HAS_SQLGLOT or not sql:
+        return []
+    try:
+        tree = sqlglot.parse_one(sql, read="sqlite")
+        if not isinstance(tree, exp.Select):
+            return []
+        if tree.args.get("with_") or tree.args.get("having"):
+            return []
+        where = tree.args.get("where")
+        if not where or where.this is None:
+            return []
+
+        def flatten_and(expr):
+            if isinstance(expr, exp.And):
+                return flatten_and(expr.this) + flatten_and(expr.expression)
+            return [expr]
+
+        conditions = flatten_and(where.this)
+        if not conditions or len(conditions) > max_conditions:
+            return []
+
+        def build_count(predicate):
+            probe = tree.copy()
+            for key in ("group", "having", "order", "limit", "offset", "distinct"):
+                if key in probe.args:
+                    probe.set(key, None)
+            probe.set(
+                "expressions",
+                [exp.alias_(exp.Count(this=exp.Star()), "_rows")],
+            )
+            if predicate is None:
+                probe.set("where", None)
+            else:
+                probe.set("where", exp.Where(this=predicate.copy()))
+            return probe.sql(dialect="sqlite")
+
+        probes = []
+        for index, condition in enumerate(conditions):
+            remaining = [
+                item.copy() for i, item in enumerate(conditions) if i != index
+            ]
+            combined = None
+            for item in remaining:
+                combined = item if combined is None else exp.And(
+                    this=combined, expression=item
+                )
+            probes.append(
+                {
+                    "condition": condition.sql(dialect="sqlite")[:240],
+                    "drop_sql": build_count(combined),
+                    "only_sql": build_count(condition),
+                }
+            )
+        return probes
+    except Exception:
+        return []
+
+
+def schema_join_notes(sql: str, schema_text: str) -> list[str]:
+    """Return soft facts about declared FK bridges that are present but not used."""
+    if not _HAS_SQLGLOT or not sql:
+        return []
+    try:
+        tree = sqlglot.parse_one(sql, read="sqlite")
+        tables, _ = _sql_table_map(tree)
+        if len(tables) < 2 or len(tables) > 6:
+            return []
+        meta = schema_metadata(schema_text)
+        adjacency: dict[str, set[str]] = {}
+        for fk in meta["fks"]:
+            a, b = fk["left_table"], fk["right_table"]
+            adjacency.setdefault(a, set()).add(b)
+            adjacency.setdefault(b, set()).add(a)
+        table_set = set(tables)
+        notes: list[str] = []
+        for i, left in enumerate(tables):
+            for right in tables[i + 1:]:
+                if right in adjacency.get(left, set()):
+                    continue
+                bridges = sorted(
+                    (adjacency.get(left, set()) & adjacency.get(right, set()))
+                    - {left, right}
+                    - table_set
+                )
+                if bridges:
+                    notes.append(
+                        f"Schema declares no direct FK {left}–{right}, but bridge table(s) "
+                        f"{', '.join(bridges[:2])} connect them; verify the join path."
+                    )
+                if len(notes) >= 2:
+                    return notes
+        return notes
+    except Exception:
+        return []

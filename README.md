@@ -11,7 +11,7 @@ This repository contains three related versions:
 | Component | Version | Status | Purpose |
 |---|---|---|---|
 | `keen_overall/` | `v4.1` | Production / submission baseline | Multi-turn tool-using agent that solves a question and returns a verified SQL statement |
-| `keen_overall_v2/` | `v2` | Optimized multi-turn agent | Adds structured planning, Answer Contract, and risk-gated audit to the original tool loop; **382/500 (76.40%)** on Mini-Dev 500 with DeepSeek Flash |
+| `keen_overall_v2_1/` | `v2.1` | Optimized multi-turn agent | Structured planning, Answer Contract, bounded plan retry, and deterministic pre-final verification inside the original tool loop; **400/500 (80.00%)** on Mini-Dev 500 with DeepSeek Flash |
 | `reference_v0.4/` | `v0.4-contract` | Frozen research reference | Schema Router, answer contracts, forced hypotheses, execution diagnostics, result clustering, and Opus judging |
 
 `reference_v0.4` is not yet merged into the production `keen_overall` agent.
@@ -29,17 +29,22 @@ the next production improvements.
 - Every accepted SQL is executed before submission.
 - The checkpoint is selected with `--checkpoint A` or `--checkpoint B`.
 
-### v2 agent (`keen_overall_v2`)
+### v2.1 agent (`keen_overall_v2_1`)
 
 - Dataset: BIRD Mini-Dev 1024 SQLite, full 500 questions
 - Model: `deepseek-flash` via DeepSeek Anthropic-compatible endpoint
-- **Strict EX: 382/500 (76.40%)**
-- Adds structured plan, Answer Contract, and risk-gated audit to the original
-  single multi-turn tool loop.
-- Same-model evidence: on the 55 Mini-Dev questions missed by the Opus baseline,
-  DeepSeek v2 scores 29/55 vs 25/55 for the original DeepSeek agent (+4).
-- See [keen_overall_v2/CURRENT_SCORE.md](keen_overall_v2/CURRENT_SCORE.md) for
-  comparisons, failure taxonomy, and cost.
+- **Strict EX: 400/500 (80.00%)**, a paired net gain of **18** over v2
+  (41 recovered, 23 regressed, 359 both correct, 77 both wrong).
+- Keeps the original single multi-turn tool loop, adds a larger-budget retry
+  for truncated planner JSON, and runs deterministic checks before a proposed
+  `final_answer`; failed checks return database evidence to the same trajectory.
+- Available plans increased from 432/500 to 498/500. API calls fell from 2,818
+  to 2,499 and estimated cost fell by about 18.6% after disabling the legacy
+  post-hoc LLM audit by default.
+- The in-loop verifier triggered on 4 questions (6 retries), with 0 recoveries
+  and 0 regressions among triggered questions; an ablation is still required.
+- See [keen_overall_v2_1/CURRENT_SCORE.md](keen_overall_v2_1/CURRENT_SCORE.md)
+  and [keen_overall_v2_1/OPTIMIZATION_LOG.md](keen_overall_v2_1/OPTIMIZATION_LOG.md).
 
 ### Reference optimization pipeline (`v0.4-contract`)
 
@@ -94,12 +99,14 @@ keen_overall/                 Production BIRD Overall agent (v4.1)
   vendor/                     Prompt builder, SQLite tools, M-Schema generator
   data/train_examples.jsonl   BIRD-train examples used by Checkpoint A
 
-keen_overall_v2/              Optimized multi-turn agent (v2)
-  run.py                      same CLI, plus v2 plan/contract/audit controls
+keen_overall_v2_1/            Optimized multi-turn agent (v2.1)
+  run.py                      same CLI, plus v2.1 plan/retry/in-loop checks
   agent.py                    multi-turn agent + DeepSeek direct adapter
-  v2_contract.py              Answer Contract, plan, risk audit helpers
+  v2_contract.py              Answer Contract, plan, and deterministic probes
   taxonomy.py                 post-hoc failure classification
-  CURRENT_SCORE.md            Mini-Dev 500 score: 382/500 (76.40%)
+  CURRENT_SCORE.md            Mini-Dev 500 score: 400/500 (80.00%)
+  OPTIMIZATION_LOG.md         Methods, validation, and keep/ablation decisions
+  experiments/                50-question development and 500-question results
 
 reference_v0.4/               Frozen Schema Router / contract reference pipeline
   schema_router_v2_experiment.py
@@ -151,22 +158,23 @@ python keen_overall/run.py export \
 
 More command details are in [keen_overall/README.md](keen_overall/README.md).
 
-## Quick start: v2 agent
+## Quick start: v2.1 agent
 
-The v2 agent keeps the original tool protocol and adds planning + Answer
-Contract + risk-gated audit. See [keen_overall_v2/README.md](keen_overall_v2/README.md)
-for the full flow and ablation flags.
+The v2.1 agent keeps the original tool protocol and adds planning, Answer
+Contract, planner retry, and deterministic pre-final verification. See
+[keen_overall_v2_1/README.md](keen_overall_v2_1/README.md) for the full flow and
+ablation flags.
 
 ```bash
 export DEEPSEEK_API_KEY="your-key"
-python -I keen_overall_v2/run.py run \
+python -I keen_overall_v2_1/run.py run \
   --api-format deepseek_anthropic \
   --model deepseek-flash \
   --checkpoint B \
   --questions /path/to/mini_dev.json \
   --db-root /path/to/dev_databases \
   --schema-dir /path/to/mschema \
-  --out work/run_v2
+  --out work/run_v2_1
 ```
 
 ## Quick start: v0.4 reference pipeline
@@ -205,7 +213,7 @@ python reference_v0.4/batch_run_v4_remaining265.py \
 - No API keys, private keys, or `.env` files are tracked.
 - No BIRD test databases or private query results are included.
 - `keen_overall/data/train_examples.jsonl` and
-  `keen_overall_v2/data/train_examples.jsonl` contain BIRD-train question/SQL
+  `keen_overall_v2_1/data/train_examples.jsonl` contain BIRD-train question/SQL
   examples required by Checkpoint A.
 - BIRD Dev/Test databases and `dev.json` must be supplied externally.
 - Inference and repair never receive gold SQL. Gold is only used in offline
@@ -215,12 +223,11 @@ python reference_v0.4/batch_run_v4_remaining265.py \
 
 The immediate engineering focus is:
 
-1. Selector and judge improvements (result consensus, dual-order pairwise
-   judging, confidence-gated overrides).
-2. Candidate budget reduction and gating of repair/NULL overrides based on
-   measured benefit.
-3. Integrating the validated v0.4 mechanisms into `keen_overall` while keeping
-   the current production checkpoints reproducible.
+1. Ablate v2.1 planner retry against the in-loop verifier to isolate the source
+   of the +18 net gain and reduce generation variance.
+2. Improve the dominant remaining failures in aggregation/grain and output
+   contracts without expanding the high-recall post-hoc auditor.
+3. Selector and judge improvements for the separate v0.4 research pipeline.
 
 See [docs/VERSION_STATUS.md](docs/VERSION_STATUS.md) and
 [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md).

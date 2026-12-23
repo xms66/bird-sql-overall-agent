@@ -37,7 +37,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from keen_overall_v2 import agent as A  # noqa: E402
+from keen_overall_v2_1 import agent as A  # noqa: E402
 
 OPENROUTER = "https://openrouter.ai/api/v1"
 SEP = "\t----- bird -----\t"
@@ -130,9 +130,22 @@ def config_from(args: argparse.Namespace, need_checkpoint: bool = False) -> A.Ag
         reasoning_effort=args.reasoning_effort,
         max_tokens=max_tokens,
         v2_plan_max_tokens=plan_max_tokens,
+        v2_plan_retries=int(getattr(args, "v2_plan_retries", 1)),
+        v2_plan_retry_max_tokens=int(
+            getattr(args, "v2_plan_retry_max_tokens", 12288)
+        ),
         v2_audit_max_tokens=audit_max_tokens,
         v2_plan=not bool(getattr(args, "no_v2_plan", False)),
-        v2_audit=not bool(getattr(args, "no_v2_audit", False)),
+        v2_audit=(
+            bool(getattr(args, "v2_audit", False))
+            and not bool(getattr(args, "no_v2_audit", False))
+        ),
+        v2_inloop_verify=not bool(
+            getattr(args, "no_v2_inloop_verify", False)
+        ),
+        v2_inloop_max_repair=int(
+            getattr(args, "v2_inloop_max_repair", 2)
+        ),
         v2_audit_soft_confidence=float(
             getattr(args, "v2_audit_soft_confidence", 0.88)
         ),
@@ -362,7 +375,24 @@ def solve(i: int, q: dict, args: argparse.Namespace, cfg: A.AgentConfig, llm: A.
         messages, meta = A.build_prompt(q["question"], q.get("evidence") or "", schema, cfg, db_id=db_id)
         if cfg.v2_plan or cfg.v2_audit:
             messages, meta = A.v2_attach_prompt(messages, meta, contract, plan)
-        episode = A.run_episode(llm, messages, db_file, db_id, cfg, tele)
+        v2_context = None
+        if contract is not None and cfg.v2_inloop_verify:
+            v2_context = {
+                "question": q["question"],
+                "evidence": q.get("evidence") or "",
+                "schema_text": schema,
+                "contract": contract,
+                "plan": plan,
+            }
+        episode = A.run_episode(
+            llm,
+            messages,
+            db_file,
+            db_id,
+            cfg,
+            tele,
+            v2_context=v2_context,
+        )
         status, error = "ok", ""
     except Exception as exc:  # noqa: BLE001
         kind = classify_api_error(exc)
@@ -378,6 +408,8 @@ def solve(i: int, q: dict, args: argparse.Namespace, cfg: A.AgentConfig, llm: A.
             "plan": plan,
             "plan_error": plan_error,
         }
+        if episode and episode.get("v2_verification"):
+            v2_info["inloop_verification"] = episode["v2_verification"]
         if schema and cfg.v2_audit:
             try:
                 sql, source, audit_info = A.v2_audit_and_select(
@@ -505,15 +537,36 @@ def summarize(questions: list[dict], rows: dict[int, dict], out: Path) -> dict:
     v2_rows = [r.get("v2") or {} for r in rows.values() if r.get("v2")]
     if v2_rows:
         risk_counts: dict[str, int] = {}
+        issue_counts: dict[str, int] = {}
         for item in v2_rows:
             for flag in item.get("risk_flags") or item.get("contract_violations") or []:
                 risk_counts[flag] = risk_counts.get(flag, 0) + 1
+            for check in (item.get("inloop_verification") or {}).get("checks") or []:
+                for issue in check.get("issues") or []:
+                    code = str(issue.get("code") or "")
+                    if code:
+                        issue_counts[code] = issue_counts.get(code, 0) + 1
         summary["v2"] = {
             "plan_available": sum(1 for item in v2_rows if item.get("plan")),
             "plan_errors": sum(1 for item in v2_rows if item.get("plan_error")),
             "audit_attempted": sum(1 for item in v2_rows if item.get("audit_attempted")),
             "audit_accepted": sum(1 for item in v2_rows if item.get("accepted")),
             "risk_flag_counts": dict(sorted(risk_counts.items())),
+            "inloop_enabled": sum(
+                1
+                for item in v2_rows
+                if (item.get("inloop_verification") or {}).get("enabled")
+            ),
+            "inloop_retry_questions": sum(
+                1
+                for item in v2_rows
+                if int((item.get("inloop_verification") or {}).get("attempts") or 0) > 0
+            ),
+            "inloop_total_retries": sum(
+                int((item.get("inloop_verification") or {}).get("attempts") or 0)
+                for item in v2_rows
+            ),
+            "inloop_issue_counts": dict(sorted(issue_counts.items())),
         }
     (out / "summary.json").write_text(json.dumps(summary, indent=1))
     return summary
@@ -556,11 +609,20 @@ def main() -> int:
         p.add_argument("--max-tokens", type=int, default=8192)
         # Development options (not used by the checkpoints; refused together with --checkpoint)
         p.add_argument("--examples-k", type=int, default=None, help="development: retrieved examples per question")
-        p.add_argument("--examples-file", default="", help="development: default keen_overall_v2/data/train_examples.jsonl")
+        p.add_argument("--examples-file", default="", help="development: default keen_overall/data/train_examples.jsonl")
         p.add_argument("--conventions", action="store_true", help="development: append the output-conventions note")
         p.add_argument("--rules-file", default="", help="development: text file of rules appended after the question")
         p.add_argument("--no-v2-plan", action="store_true", help="v2 ablation: disable the pre-SQL plan")
-        p.add_argument("--no-v2-audit", action="store_true", help="v2 ablation: disable risk-gated post-SQL audit")
+        p.add_argument("--v2-audit", action="store_true", help="v2.1 ablation: enable legacy post-hoc LLM audit")
+        p.add_argument("--no-v2-audit", action="store_true", help="compatibility: disable legacy post-hoc audit")
+        p.add_argument("--no-v2-inloop-verify", action="store_true",
+                       help="v2.1 ablation: disable deterministic in-loop verification")
+        p.add_argument("--v2-inloop-max-repair", type=int, default=2,
+                       help="v2.1: max in-loop verification feedback retries per question")
+        p.add_argument("--v2-plan-retries", type=int, default=1,
+                       help="v2.1: retry a failed planner JSON request")
+        p.add_argument("--v2-plan-retry-max-tokens", type=int, default=12288,
+                       help="v2.1: max output tokens for planner retries")
         p.add_argument("--v2-audit-soft-confidence", type=float, default=0.88,
                        help="v2: confidence needed to replace a valid risky SQL")
         p.add_argument("--v2-audit-violation-confidence", type=float, default=0.78,

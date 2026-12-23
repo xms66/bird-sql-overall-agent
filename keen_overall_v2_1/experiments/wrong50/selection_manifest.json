@@ -1,0 +1,196 @@
+{
+  "seed": 20261223,
+  "population": 118,
+  "selected_count": 50,
+  "category_quotas": {
+    "numeric_precision_or_gold": 2,
+    "output_contract_or_format": 12,
+    "aggregation_or_grain": 22,
+    "schema_or_join": 6,
+    "gold_or_question_ambiguity": 8
+  },
+  "strata": [
+    {
+      "category": "aggregation_or_grain",
+      "v2_plan_available": true,
+      "population": 41,
+      "selected": 17,
+      "indices": [
+        153,
+        264,
+        199,
+        273,
+        70,
+        107,
+        411,
+        2,
+        217,
+        452,
+        344,
+        456,
+        380,
+        225,
+        179,
+        299,
+        365
+      ]
+    },
+    {
+      "category": "aggregation_or_grain",
+      "v2_plan_available": false,
+      "population": 11,
+      "selected": 5,
+      "indices": [
+        320,
+        82,
+        214,
+        176,
+        303
+      ]
+    },
+    {
+      "category": "gold_or_question_ambiguity",
+      "v2_plan_available": true,
+      "population": 14,
+      "selected": 6,
+      "indices": [
+        227,
+        114,
+        93,
+        358,
+        175,
+        329
+      ]
+    },
+    {
+      "category": "gold_or_question_ambiguity",
+      "v2_plan_available": false,
+      "population": 4,
+      "selected": 2,
+      "indices": [
+        62,
+        231
+      ]
+    },
+    {
+      "category": "numeric_precision_or_gold",
+      "v2_plan_available": true,
+      "population": 2,
+      "selected": 1,
+      "indices": [
+        120
+      ]
+    },
+    {
+      "category": "numeric_precision_or_gold",
+      "v2_plan_available": false,
+      "population": 2,
+      "selected": 1,
+      "indices": [
+        40
+      ]
+    },
+    {
+      "category": "output_contract_or_format",
+      "v2_plan_available": true,
+      "population": 20,
+      "selected": 8,
+      "indices": [
+        356,
+        50,
+        348,
+        7,
+        48,
+        318,
+        363,
+        6
+      ]
+    },
+    {
+      "category": "output_contract_or_format",
+      "v2_plan_available": false,
+      "population": 9,
+      "selected": 4,
+      "indices": [
+        266,
+        230,
+        190,
+        252
+      ]
+    },
+    {
+      "category": "schema_or_join",
+      "v2_plan_available": true,
+      "population": 13,
+      "selected": 5,
+      "indices": [
+        355,
+        338,
+        77,
+        352,
+        183
+      ]
+    },
+    {
+      "category": "schema_or_join",
+      "v2_plan_available": false,
+      "population": 2,
+      "selected": 1,
+      "indices": [
+        163
+      ]
+    }
+  ],
+  "indices": [
+    2,
+    6,
+    7,
+    40,
+    48,
+    50,
+    62,
+    70,
+    77,
+    82,
+    93,
+    107,
+    114,
+    120,
+    153,
+    163,
+    175,
+    176,
+    179,
+    183,
+    190,
+    199,
+    214,
+    217,
+    225,
+    227,
+    230,
+    231,
+    252,
+    264,
+    266,
+    273,
+    299,
+    303,
+    318,
+    320,
+    329,
+    338,
+    344,
+    348,
+    352,
+    355,
+    356,
+    358,
+    363,
+    365,
+    380,
+    411,
+    452,
+    456
+  ]
+}

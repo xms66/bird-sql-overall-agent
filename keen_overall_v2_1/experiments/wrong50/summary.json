@@ -1,0 +1,56 @@
+{
+  "generated_at": "2026-12-23T03:01:30.172878+00:00",
+  "selection": "fixed-seed taxonomy-stratified DeepSeek+v2 wrong-50",
+  "requested": 50,
+  "completed": 50,
+  "old_v2_correct": 0,
+  "v2_1_correct": 12,
+  "recovered": 12,
+  "recovery_rate_pct": 24.0,
+  "newly_correct_indices": [
+    48,
+    77,
+    82,
+    153,
+    176,
+    179,
+    190,
+    252,
+    273,
+    355,
+    356,
+    456
+  ],
+  "recovered_by_old_category": {
+    "output_contract_or_format": 4,
+    "schema_or_join": 2,
+    "aggregation_or_grain": 6
+  },
+  "plan_failures_in_selection": 13,
+  "plan_retry_attempt_rows": 16,
+  "plan_retry_success_rows": 16,
+  "plan_recovered_rows": 4,
+  "inloop_triggered_rows": 2,
+  "inloop_attempts": 3,
+  "inloop_issue_codes": {
+    "deterministic_tiebreak_missing": 4
+  },
+  "tokens": {
+    "api_calls": 275,
+    "cache_miss_input": 529150,
+    "cache_hit_input": 2917248,
+    "cache_write_input": 0,
+    "output": 420409,
+    "estimated_cny_peak": 4.5383,
+    "estimated_cny_offpeak": 2.2691,
+    "estimated_cny_range": [
+      2.2691,
+      4.5383
+    ]
+  },
+  "gate": {
+    "min_recovered": 5,
+    "min_completed": 48,
+    "passed": true
+  }
+}

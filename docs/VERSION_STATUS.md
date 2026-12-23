@@ -7,7 +7,7 @@
 | 版本 | 位置 | 状态 | 用途 |
 |---|---|---|---|
 | `keen_overall v4.1` | `keen_overall/` | 正式提交基线 | 多轮工具 Agent，能直接跑题并导出预测 |
-| `keen_overall v2` | `keen_overall_v2/` | 优化多轮 Agent | 原版工具循环 + 预规划 + Answer Contract + 风险审计；Mini-Dev 500 为 382/500（76.40%） |
+| `keen_overall v2.1` | `keen_overall_v2_1/` | 当前优化多轮 Agent | 预规划与 Answer Contract + 规划截断重试 + 提交前确定性检查；Mini-Dev 500 为 400/500（80.00%） |
 | `BIRD-Overall-v0.4-contract` | `reference_v0.4/` | 已固化的研究参考版 | Schema Router、Answer Contract、强制假设、诊断修复与 Judge |
 
 当前正式提交基线仍是 `keen_overall v4.1`。`reference_v0.4` 尚未合并进正式提交包，后续需要通过 W2-W4 的集成和全量回归再决定哪些模块进入生产版本。
@@ -23,17 +23,18 @@
 - 1534 题 Dev 的运行时间约 25 分钟（8 workers），成本约 $105-$112
 - GPU：不需要；仅需 CPU 和 OpenRouter API
 
-## 3. 多轮优化版：keen_overall_v2
+## 3. 多轮优化版：keen_overall_v2_1
 
 - 基座：由 `keen_overall v4.1` 复制，不替换原版单条多轮工具闭环
 - 当前评测模型：DeepSeek Flash（`deepseek-flash`，Anthropic Messages 直连）
 - 当前评测集：BIRD Mini-Dev 1024 SQLite 完整 500 题
-- **当前严格执行准确率：382/500（76.40%）**
-- 机制：规则推导 Answer Contract → 独立结构化预规划 → 注入原版 Agent 问题消息 → 原版工具轨迹 → 风险触发独立审计（默认 keep）
-- 机制统计：规划成功 432/500；风险审计触发 485/500；审计接受替换 13/500；500 题全部完成（499 ok，1 fallback）
-- 同模型证据：55 道基线错题中 DeepSeek v2 为 29/55，原版 DeepSeek v1 为 25/55（+4）
-- 跨模型对照：Opus 基线 445/500（89.00%），Opus v4 404/500（80.80%）；与 DeepSeek v2 的差距包含模型能力差异，不能全部归因于 v2 架构
-- 完整成绩说明见 `keen_overall_v2/CURRENT_SCORE.md`
+- **当前严格结果准确率：400/500（80.00%）**，相对旧 v2 的 382/500 净增 **18** 题
+- 配对变化：两版都正确 359、回补 41、回退 23、都错误 77；两轮分别调用 API，包含生成波动
+- 机制：Answer Contract → 独立结构化规划（截断时以更大预算重试）→ 原版工具轨迹 → 提交前只读执行与确定性检查 → 问题作为新 observation 回传同一轨迹；旧后置 LLM 审计默认关闭
+- 机制统计：规划可用从 432/500 提升到 **498/500**；大预算规划重试 84 次、成功 80 次；500 题状态为 499 ok、1 fallback
+- 提交前检查：4 题触发、共 6 次重试，触发题回补 0、回退 0；尚无独立得分收益证据，下一轮需做开关消融
+- 成本：API 调用 2,818→2,499；估算费用约 ¥21.91–43.81→¥17.84–35.67，平均下降约 18.6%
+- 完整成绩见 `keen_overall_v2_1/CURRENT_SCORE.md`；方法来源、验证与保留结论见 `keen_overall_v2_1/OPTIMIZATION_LOG.md`
 
 ## 4. 研究参考版：v0.4-contract
 

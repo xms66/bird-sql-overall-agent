@@ -3,7 +3,7 @@
 当前仓库包含三个做题系统：
 
 1. **正式提交 Agent**：`keen_overall v4.1`，多轮工具 Agent，负责真正跑题。
-2. **优化多轮 Agent**：`keen_overall_v2`，在原版单条工具循环上增加预规划、Answer Contract 和风险审计。
+2. **优化多轮 Agent**：`keen_overall_v2_1`，在原版单条工具循环上增加预规划、Answer Contract、规划截断重试和提交前确定性检查。
 3. **研究参考流水线**：`reference_v0.4`，用于验证 Schema Router、Answer Contract、强制假设、修复和 Judge，候选模块验证后再合并到正式 Agent。
 
 ## 1. 正式 Agent：keen_overall v4.1
@@ -28,28 +28,28 @@ Question + Evidence + db_id
 - 支持断点续跑、并发 worker、异常熔断和结果回退。
 - 默认 Checkpoint A 使用 3 个 BIRD 训练示例；Checkpoint B 不使用示例。
 
-## 2. 优化多轮 Agent：keen_overall_v2
+## 2. 优化多轮 Agent：keen_overall_v2_1
 
-v2 保持原版的单条多轮工具闭环，不替换查库和验证流程；新增内容围绕原版轨迹前后两层：
+v2.1 保持原版的单条多轮工具闭环，不替换查库和验证流程；新增内容围绕规划、提交前检查和原轨迹修复：
 
 ```text
 Question + Evidence + Full M-Schema
   -> 纯规则推导 Answer Contract
   -> 独立 gold-free 规划调用：实体/过滤/JOIN/粒度/输出/探测建议
-       （规划失败时降级，仍保留 Answer Contract）
+       （JSON 截断/解析失败时以更大输出预算重试 1 次）
   -> Answer Contract + 结构化 plan 追加到原版问题消息
   -> 原版单条多轮工具轨迹
        sqlite_query / sqlite_peek / bm25_search_sqlite
   -> choose_final_sql
-  -> 执行最终 SQL + 风险诊断
-       fallback / 空结果 / 行数 / yes-no / NULL / tie-break / 实体去重
-       / 格式 / known-value 等
-  -> 无风险：直接提交原版最终 SQL
-     高风险：独立语义审计（默认 keep），仅在证据充分时替换
+  -> final_answer 前：只读执行 + 确定性检查
+       执行错误 / 空结果 / 行数 / yes-no / tie-break / 格式等
+  -> 不通过：把客观数据库证据作为新的 observation 回传同一轨迹
+       当前 Agent 可继续查库、修改 SQL 并重新提交，最多反馈 2 次
+  -> 输出最终 SQL（旧后置 LLM 审计默认关闭，可用 --v2-audit 消融）
   -> results.jsonl + strict EX + taxonomy.py 错误分层
 ```
 
-当前 500 题结果：DeepSeek Flash 配 v2 为 **382/500（76.40%）**；同模型 55 道基线错题为 29/55，对比原版 DeepSeek v1 的 25/55 净增 4 题。详见 `keen_overall_v2/CURRENT_SCORE.md`。
+当前 500 题结果：DeepSeek Flash 配 v2.1 为 **400/500（80.00%）**，相对旧 v2 的 382/500 配对净增 18 题（回补 41、回退 23）。规划可用从 432/500 提升到 498/500；API 调用从 2818 降到 2499。提交前检查触发 4 题但触发题回补/回退均为 0，仍需开关消融。详见 `keen_overall_v2_1/CURRENT_SCORE.md` 与 `keen_overall_v2_1/OPTIMIZATION_LOG.md`。
 
 ## 3. v0.4 参考流水线
 
@@ -124,13 +124,13 @@ Schema 构造
 
 ## 5. 当前分离与集成缺口
 
-| 能力 | keen_overall v4.1 | keen_overall v2 | reference_v0.4 | 后续动作 |
+| 能力 | keen_overall v4.1 | keen_overall v2.1 | reference_v0.4 | 后续动作 |
 |---|---|---|---|---|
 | 多轮 sqlite_query/peek/BM25 | 有 | 有（继承原版） | 未接入批量候选 | 合并到低置信度/空结果类型化修复 |
 | Schema Router / 双路 | 无独立阶段 | 无独立阶段 | 有 | 在正式 Agent 前增加可选路由层 |
 | Answer Contract | 主要是 Prompt 规则 | 前置结构化契约 | 结构化契约 | 验证后统一到正式生成 |
 | 多候选与结果簇 | 单轨迹 | 单轨迹 | 有 | 先改进选择器，再按置信度启用多候选 |
-| 风险审计 | 无 | 风险触发独立审计，默认 keep | Judge + 受控修复 | 校准覆盖阈值，避免误覆盖 |
+| 提交前验收/反馈 | 最终 SQL 需执行 | 确定性检查并将证据回传原轨迹；旧后置审计默认关闭 | Judge + 受控修复 | 对规划重试与轨迹内检查做开关消融 |
 | 断点续跑/成本 | 有 | 有（继承原版） | 有 | 统一运行配置与观测格式 |
 | 双 Checkpoint | 有 A/B | 有（继承原版） | 尚未生成 | 第一月末尾冻结 Conservative/Aggressive |
 

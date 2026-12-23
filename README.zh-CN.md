@@ -1,14 +1,14 @@
 # BIRD-SQL Overall Agent（中文版）
 
 本项目是参加 **BIRD-SQL Overall** 榜单的 Text-to-SQL Agent 工作区，模型固定为
-Claude Opus 5.5（v4.1/v0.4）或 DeepSeek Flash（v2，Anthropic 兼容直连接口）。
+Claude Opus 5.5（v4.1/v0.4）或 DeepSeek Flash（v2.1，Anthropic 兼容直连接口）。
 
 仓库包含三个版本：
 
 | 组件 | 版本 | 状态 | 作用 |
 |---|---|---|---|
 | `keen_overall/` | `v4.1` | 正式提交基线 | 多轮工具调用 Agent，直接跑题并导出 SQL 预测 |
-| `keen_overall_v2/` | `v2` | 优化多轮 Agent | 在原版工具循环前加入结构化规划与 Answer Contract，循环后增加风险审计；DeepSeek Flash 在 Mini-Dev 500 题上达到 **382/500（76.40%）** |
+| `keen_overall_v2_1/` | `v2.1` | 优化多轮 Agent | 结构化规划与 Answer Contract、规划截断重试、提交前确定性检查与原轨迹反馈；DeepSeek Flash 在 Mini-Dev 500 题上达到 **400/500（80.00%）** |
 | `reference_v0.4/` | `v0.4-contract` | 已固化的研究参考版 | Schema Router、Answer Contract、强制语义分叉、诊断修复与 Judge |
 
 `reference_v0.4` 尚未合并进正式提交版 `keen_overall`，目前作为验证和筛选优化模块的参考实现。
@@ -23,14 +23,15 @@ Claude Opus 5.5（v4.1/v0.4）或 DeepSeek Flash（v2，Anthropic 兼容直连�
 - Checkpoint A（带 3 个 BIRD 训练示例）：Dev EX **83.51**
 - Checkpoint B（无额外示例）：Dev EX **81.94**
 
-### 优化多轮 Agent：`keen_overall_v2`
+### 优化多轮 Agent：`keen_overall_v2_1`
 
 - 数据：BIRD Mini-Dev 1024 SQLite 完整 500 题
 - 模型：DeepSeek Flash（`deepseek-flash`，Anthropic Messages 直连）
-- **strict EX：382/500（76.40%）**
-- 结构：原版单条多轮工具循环 + 结构化预规划 + Answer Contract + 风险触发独立审计
-- 同模型对照：55 道基线错题 DeepSeek v2 为 29/55，原版 DeepSeek v1 为 25/55（+4）
-- 详细成绩与对比见 [keen_overall_v2/CURRENT_SCORE.md](keen_overall_v2/CURRENT_SCORE.md)
+- **strict EX：400/500（80.00%）**，相对 v2 配对净增 **18** 题：回补 41、回退 23、共同正确 359、共同错误 77
+- 结构：原版单条多轮工具循环 + 结构化预规划 + Answer Contract + 规划截断重试 + 提交前确定性验收
+- 可用规划从 432/500 提升到 498/500；旧后置 LLM 审计默认关闭，API 调用从 2,818 降到 2,499，估算费用平均下降约 18.6%
+- 提交前检查在 500 题中仅 4 题触发、6 次重试，触发题回补 0、回退 0；当前尚无独立增益证据，仍需做开关消融
+- 详细成绩见 [keen_overall_v2_1/CURRENT_SCORE.md](keen_overall_v2_1/CURRENT_SCORE.md)，方法来源、验证和保留结论见 [keen_overall_v2_1/OPTIMIZATION_LOG.md](keen_overall_v2_1/OPTIMIZATION_LOG.md)
 
 ### 优化参考版：`reference_v0.4`
 
@@ -75,12 +76,14 @@ keen_overall/                 正式跑题 Agent（v4.1）
   vendor/                      Prompt、SQLite 工具、M-Schema 生成器
   data/train_examples.jsonl    Checkpoint A 使用的 BIRD 训练示例
 
-keen_overall_v2/              优化多轮 Agent（v2）
-  run.py                      原版 CLI + v2 规划/契约/审计控制
+keen_overall_v2_1/            优化多轮 Agent（v2.1）
+  run.py                      原版 CLI + v2.1 规划/重试/轨迹内检查控制
   agent.py                    多轮 Agent 与 DeepSeek 直连适配
-  v2_contract.py              Answer Contract、规划与风险审计
+  v2_contract.py              Answer Contract、规划与确定性探针
   taxonomy.py                 评测阶段的错误分层
-  CURRENT_SCORE.md            Mini-Dev 500：382/500（76.40%）
+  CURRENT_SCORE.md            Mini-Dev 500：400/500（80.00%）
+  OPTIMIZATION_LOG.md         优化方法、验证结果与保留/消融结论
+  experiments/                50 题开发实验与 500 题结果摘要
 
 reference_v0.4/               v0.4 研究参考流水线
   schema_router_v2_experiment.py
@@ -128,20 +131,20 @@ python keen_overall/run.py export \
 
 完整参数见 [keen_overall/README.md](keen_overall/README.md)。
 
-## 快速开始：v2 Agent
+## 快速开始：v2.1 Agent
 
-v2 保持原版单条多轮工具闭环，增加结构化计划、Answer Contract 和风险审计。完整流程与消融参数见 [keen_overall_v2/README.md](keen_overall_v2/README.md)。
+v2.1 保持原版单条多轮工具闭环，增加结构化计划、Answer Contract、规划失败重试和提交前确定性检查。完整流程与消融参数见 [keen_overall_v2_1/README.md](keen_overall_v2_1/README.md)。
 
 ```bash
 export DEEPSEEK_API_KEY="your-key"
-python -I keen_overall_v2/run.py run \
+python -I keen_overall_v2_1/run.py run \
   --api-format deepseek_anthropic \
   --model deepseek-flash \
   --checkpoint B \
   --questions /path/to/mini_dev.json \
   --db-root /path/to/dev_databases \
   --schema-dir /path/to/mschema \
-  --out work/run_v2
+  --out work/run_v2_1
 ```
 
 ## 快速开始：v0.4 参考流水线
@@ -177,7 +180,7 @@ python reference_v0.4/batch_run_v4_remaining265.py \
 
 - 不提交 API key、私钥、`.env` 或任何凭据。
 - 不提交 BIRD Test 数据库和私有查询结果。
-- `keen_overall/data/train_examples.jsonl` 与 `keen_overall_v2/data/train_examples.jsonl` 仅包含 Checkpoint A 所需的 BIRD 训练示例。
+- `keen_overall/data/train_examples.jsonl` 与 `keen_overall_v2_1/data/train_examples.jsonl` 仅包含 Checkpoint A 所需的 BIRD 训练示例。
 - BIRD Dev/Test 数据库和 `dev.json` 需要从外部提供。
 - 推理、修复和 Judge 不读取 gold；gold 仅用于离线评分。
 

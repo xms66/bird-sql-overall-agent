@@ -154,10 +154,15 @@ class AgentConfig:
     examples_file: str = ""  # default: data/train_examples.jsonl next to this file
     conventions: bool = False  # append CONVENTIONS_NOTE (output-shape conventions measured on the train set)
     rules_file: str = ""  # optional text file of rules appended after the question (direction 2 output)
-    # v2: plan -> execute -> audit inside the same tool-using episode.
+    # v2.1: plan -> execute -> deterministic verification/repair inside the same episode.
+    # Legacy post-hoc LLM audit is kept off by default for ablation.
     v2_plan: bool = True
-    v2_audit: bool = True
+    v2_audit: bool = False
+    v2_inloop_verify: bool = True
+    v2_inloop_max_repair: int = 2
     v2_plan_max_tokens: int = 1400
+    v2_plan_retries: int = 1
+    v2_plan_retry_max_tokens: int = 12288
     v2_audit_max_tokens: int = 2600
     v2_audit_rows: int = 10
     v2_audit_soft_confidence: float = 0.88
@@ -641,8 +646,13 @@ def next_turn(llm: LLM, messages: list[dict], cfg: AgentConfig, tele: dict) -> s
 
 
 def run_episode(llm: LLM, prompt_messages: list[dict], db_file: Path, db_id: str, cfg: AgentConfig,
-                tele: dict) -> dict[str, Any]:
-    """The multi-turn loop of sft_privileged_traces.run_episode, unchanged."""
+                tele: dict, v2_context: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+    """Original multi-turn tool loop plus v2.1 in-loop deterministic verification.
+
+    When enabled, a proposed final_answer is executed and checked by the deterministic
+    verifier before it can terminate the episode. Objective issues are returned as a
+    new observation to the same trajectory so the model can inspect evidence and repair.
+    """
 
     messages = copy.deepcopy(prompt_messages)
     transcript: list[dict[str, str]] = []
@@ -650,8 +660,13 @@ def run_episode(llm: LLM, prompt_messages: list[dict], db_file: Path, db_id: str
     warnings: list[str] = []
     executed_calls: list[tuple[str, str]] = []
     final: Optional[dict] = None
+    verification_attempts = 0
+    verification_history: list[dict[str, Any]] = []
+    check_cache: dict[str, dict[str, Any]] = {}
+    last_checked_sql = ""
+    last_issue_codes: tuple[str, ...] = ()
 
-    for _turn in range(cfg.max_turns):
+    for turn_index in range(cfg.max_turns):
         assistant = next_turn(llm, messages, cfg, tele)
         transcript.append({"role": "assistant", "content": assistant})
         try:
@@ -661,6 +676,55 @@ def run_episode(llm: LLM, prompt_messages: list[dict], db_file: Path, db_id: str
             break
         warnings.extend(parsed.get("warnings", []))
         if parsed["action"] == "final_answer":
+            if cfg.v2_inloop_verify and v2_context is not None:
+                candidate_sql = str(parsed.get("sql") or "").strip()
+                norm = normalize_sql(candidate_sql)
+                check = check_cache.get(norm)
+                if check is None:
+                    check = v2_verify_final_sql(
+                        v2_context,
+                        candidate_sql,
+                        db_file,
+                        db_id,
+                        cfg,
+                        tele,
+                    )
+                    check_cache[norm] = check
+                    verification_history.append(check)
+                else:
+                    verification_history.append({**check, "cached": True})
+                codes = tuple(
+                    sorted(
+                        str(issue.get("code") or "")
+                        for issue in (check.get("issues") or [])
+                    )
+                )
+                can_retry = bool(
+                    check.get("retry")
+                    and turn_index < cfg.max_turns - 1
+                    and len(executed_calls) < cfg.max_tool_calls
+                    and verification_attempts < cfg.v2_inloop_max_repair
+                )
+                same_as_last = bool(
+                    norm == last_checked_sql and codes == last_issue_codes
+                )
+                if can_retry and not same_as_last:
+                    messages.append({"role": "assistant", "content": assistant})
+                    messages.append(
+                        {
+                            "role": "user",
+                            "content": (
+                                "<observation>\n"
+                                f"{check.get('feedback') or ''}\n"
+                                "</observation>"
+                            ),
+                        }
+                    )
+                    verification_attempts += 1
+                    last_checked_sql = norm
+                    last_issue_codes = codes
+                    final = None
+                    continue
             final = parsed
             break
         if len(executed_calls) >= cfg.max_tool_calls:
@@ -707,6 +771,11 @@ def run_episode(llm: LLM, prompt_messages: list[dict], db_file: Path, db_id: str
                            for i, (name, sql) in enumerate(executed_calls, 1)],
         "final_was_executed": final_was_executed,
         "verification": {"declared": declared, "matches": declared_matches, "reason": verification_reason},
+        "v2_verification": {
+            "enabled": bool(cfg.v2_inloop_verify and v2_context is not None),
+            "attempts": verification_attempts,
+            "checks": verification_history,
+        },
     }
 
 
@@ -802,6 +871,257 @@ def _execution_brief(execution: dict[str, Any], sample_rows: int = 5) -> dict[st
     }
 
 
+def _first_scalar(execution: dict[str, Any]) -> Any:
+    rows = execution.get("rows") or []
+    if not rows or not rows[0]:
+        return None
+    return rows[0][0]
+
+
+def v2_verify_final_sql(
+    v2_context: dict[str, Any],
+    sql: str,
+    db_file: Path,
+    db_id: str,
+    cfg: AgentConfig,
+    tele: dict[str, Any],
+) -> dict[str, Any]:
+    """Deterministic pre-final verification with read-only database evidence.
+
+    This function only reports objective contract/plan/grain/value facts and
+    yields a feedback observation for the same agent trajectory. It never
+    rewrites SQL and never sees gold.
+    """
+    question = str(v2_context.get("question") or "")
+    evidence = str(v2_context.get("evidence") or "")
+    schema_text = str(v2_context.get("schema_text") or "")
+    contract = v2_context.get("contract") or {}
+    plan = v2_context.get("plan")
+
+    execution = v2_execute_sql(sql, db_file, db_id, cfg.v2_audit_rows)
+    issues: list[dict[str, Any]] = []
+    facts: list[str] = []
+    probes: list[dict[str, Any]] = []
+
+    if not (sql or "").strip():
+        issues.append(
+            {
+                "code": "no_sql",
+                "message": "final_answer contains no executable SQL.",
+            }
+        )
+    else:
+        violations = V2.contract_violations(
+            contract, sql, execution, "final_candidate"
+        )
+        for code in violations:
+            if code == "empty_result":
+                continue
+            if code == "sql_execution_error":
+                message = (
+                    "Final SQL failed to execute: "
+                    + str(execution.get("error") or "")[:300]
+                )
+            elif code == "single_row_contract_violation":
+                message = (
+                    "Answer Contract requires exactly one row, but final SQL "
+                    f"returned {execution.get('row_count')} rows."
+                )
+            elif code == "yes_no_format_violation":
+                message = (
+                    "Answer Contract requires lowercase 'yes'/'no' output, "
+                    "but no yes/no literal was observed."
+                )
+            elif code == "unstated_null_filter":
+                facts.append(
+                    "Final SQL contains IS NOT NULL, but the question/Evidence "
+                    "does not explicitly request non-null filtering."
+                )
+                continue
+            elif code == "deterministic_tiebreak_missing":
+                message = (
+                    "Grouped top-1 query lacks LIMIT 1 or a deterministic "
+                    "secondary tie-break."
+                )
+            elif code == "one_line_format_violation":
+                message = "Question requests one-line output, but values contain newlines."
+            else:
+                message = f"Contract violation: {code}"
+            issues.append({"code": code, "message": message})
+
+        for mismatch in V2.plan_literal_mismatches(plan, sql):
+            # Calibration found natural-language plan narratives ("all other
+            # posts", "at most 160 pounds") produce too many false positives.
+            # Keep it as a diagnostic fact, never as a repair trigger.
+            facts.append(
+                "Plan/SQL literal diagnostic: "
+                + str(mismatch.get("message") or "")
+            )
+
+        # Join amplification: only for entity-level aggregate questions.
+        if contract.get("entity_grain_hint"):
+            for join_probe in V2.join_amplification_probes(sql, schema_text):
+                joined = v2_execute_sql(
+                    join_probe["joined_sql"], db_file, db_id, 1
+                )
+                entities = v2_execute_sql(
+                    join_probe["entity_sql"], db_file, db_id, 1
+                )
+                joined_rows = _first_scalar(joined)
+                entity_rows = _first_scalar(entities)
+                probes.append(
+                    {
+                        "kind": "join_amplification",
+                        "base_table": join_probe["base_table"],
+                        "pk": join_probe["pk"],
+                        "joined_rows": joined_rows,
+                        "entity_rows": entity_rows,
+                    }
+                )
+                if (
+                    joined.get("ok")
+                    and entities.get("ok")
+                    and isinstance(joined_rows, (int, float))
+                    and isinstance(entity_rows, (int, float))
+                    and entity_rows > 0
+                    and joined_rows > entity_rows * 1.2
+                    and joined_rows - entity_rows >= 2
+                ):
+                    ratio = joined_rows / entity_rows
+                    facts.append(
+                        f"JOIN diagnostic: base entity {join_probe['base_table']}."
+                        f"{join_probe['pk']} has {int(entity_rows)} distinct entities, "
+                        f"but the joined result has {int(joined_rows)} rows "
+                        f"({ratio:.2f}x). Verify whether this fan-out is intentional."
+                    )
+
+        # Known/active numeric values: profile zero/negative sentinels when
+        # the final SQL relies on IS NOT NULL.
+        for value_probe in V2.numeric_value_profile_probes(
+            sql, schema_text, contract
+        ):
+            result = v2_execute_sql(value_probe["sql"], db_file, db_id, 1)
+            if not result.get("ok") or not result.get("rows"):
+                continue
+            row = result["rows"][0]
+            if len(row) < 5:
+                continue
+            total, n_null, n_zero, n_neg, n_pos = row[:5]
+            n_zero = int(n_zero or 0)
+            n_neg = int(n_neg or 0)
+            n_null = int(n_null or 0)
+            n_pos = int(n_pos or 0)
+            probes.append(
+                {
+                    "kind": "numeric_value_profile",
+                    "table": value_probe["table"],
+                    "column": value_probe["column"],
+                    "total": total,
+                    "null": n_null,
+                    "zero": n_zero,
+                    "negative": n_neg,
+                    "positive": n_pos,
+                }
+            )
+            if n_zero > 0 or n_neg > 0:
+                facts.append(
+                    f"Value-profile diagnostic for {value_probe['table']}."
+                    f"{value_probe['column']}: total={total}, null={n_null}, "
+                    f"zero={n_zero}, negative={n_neg}, positive={n_pos}. "
+                    "Final SQL uses IS NOT NULL; verify whether zero/negative "
+                    "values are unknown sentinel encodings."
+                )
+
+        # Empty result: localize the AND condition that filters rows out.
+        if execution.get("ok") and execution.get("row_count") == 0:
+            recovered = []
+            for empty_probe in V2.empty_result_probes(sql):
+                dropped = v2_execute_sql(
+                    empty_probe["drop_sql"], db_file, db_id, 1
+                )
+                only = v2_execute_sql(
+                    empty_probe["only_sql"], db_file, db_id, 1
+                )
+                dropped_rows = _first_scalar(dropped)
+                only_rows = _first_scalar(only)
+                probes.append(
+                    {
+                        "kind": "empty_result",
+                        "condition": empty_probe["condition"],
+                        "drop_rows": dropped_rows,
+                        "only_rows": only_rows,
+                    }
+                )
+                if isinstance(dropped_rows, (int, float)) and dropped_rows > 0:
+                    recovered.append(
+                        (empty_probe["condition"], int(dropped_rows), only_rows)
+                    )
+            if recovered:
+                top = recovered[:3]
+                issues.append(
+                    {
+                        "code": "empty_result_condition_conflict",
+                        "message": (
+                            "Final SQL returns 0 rows. Removing one WHERE "
+                            "condition recovers rows: "
+                            + "; ".join(
+                                f"{cond} -> {count} rows"
+                                for cond, count, _ in top
+                            )
+                        ),
+                    }
+                )
+            else:
+                facts.append(
+                    "Final SQL returned 0 rows; no simple WHERE condition probe recovered rows."
+                )
+
+        facts.extend(V2.schema_join_notes(sql, schema_text))
+
+    hard_codes = {
+        "no_sql",
+        "sql_execution_error",
+        "single_row_contract_violation",
+        "yes_no_format_violation",
+        "deterministic_tiebreak_missing",
+        "one_line_format_violation",
+        "empty_result_condition_conflict",
+    }
+    retry = any(issue.get("code") in hard_codes for issue in issues)
+    feedback = ""
+    if issues:
+        lines = [
+            "V2 DETERMINISTIC CHECK FOUND OBJECTIVE ISSUES BEFORE FINAL ANSWER:"
+        ]
+        for number, issue in enumerate(issues, start=1):
+            lines.append(
+                f"{number}. [{issue.get('code')}] "
+                f"{issue.get('message') or issue.get('filter') or ''}"
+            )
+        if facts:
+            lines.append("Observed schema/evidence notes:")
+            lines.extend(f"- {item}" for item in facts[:4])
+        lines.append(
+            "Use sqlite_query / sqlite_peek / bm25_search_sqlite to verify these facts. "
+            "Then either (a) repair the SQL and execute the revised SQL with sqlite_query "
+            "before issuing a new final_answer, or (b) if observed database evidence "
+            "justifies the current SQL, issue a new final_answer referencing that "
+            "verified call. Do not repeat the same unverified final_answer without "
+            "new evidence."
+        )
+        feedback = "\n".join(lines)
+
+    return {
+        "plan_available": plan is not None,
+        "execution": _execution_brief(execution),
+        "issues": issues,
+        "facts": facts[:6],
+        "probes": probes[:8],
+        "retry": retry,
+        "feedback": feedback,
+    }
+
+
 def v2_plan_question(
     llm: LLM,
     question: str,
@@ -811,24 +1131,37 @@ def v2_plan_question(
     cfg: AgentConfig,
     tele: dict,
 ) -> tuple[Optional[dict[str, Any]], str]:
-    """One gold-free planning call before the tool episode."""
+    """Gold-free planning call with one larger-budget retry on failure."""
     if not cfg.v2_plan:
         return None, ""
     messages = V2.plan_request_messages(question, evidence, schema_text, contract)
-    try:
-        raw, finish = llm.complete(
-            messages,
-            0.0,
-            tele,
-            max_tokens=cfg.v2_plan_max_tokens,
+    last_error = ""
+    for attempt in range(max(0, cfg.v2_plan_retries) + 1):
+        max_tokens = (
+            cfg.v2_plan_max_tokens
+            if attempt == 0
+            else max(cfg.v2_plan_retry_max_tokens, cfg.v2_plan_max_tokens * 2)
         )
-        obj = V2.parse_json_object(raw)
-        plan = V2.normalize_plan(obj)
-        if plan is None:
-            return None, f"plan_parse_failed finish={finish}"
-        return plan, ""
-    except Exception as exc:  # noqa: BLE001
-        return None, f"{type(exc).__name__}: {str(exc)[:300]}"
+        try:
+            raw, finish = llm.complete(
+                messages,
+                0.0,
+                tele,
+                max_tokens=max_tokens,
+            )
+            obj = V2.parse_json_object(raw)
+            plan = V2.normalize_plan(obj)
+            if plan is not None:
+                if attempt:
+                    tele["v2_plan_retry_successes"] = int(
+                        tele.get("v2_plan_retry_successes") or 0
+                    ) + 1
+                return plan, ""
+            last_error = f"plan_parse_failed finish={finish}"
+        except Exception as exc:  # noqa: BLE001
+            last_error = f"{type(exc).__name__}: {str(exc)[:300]}"
+        tele["v2_plan_retries"] = int(tele.get("v2_plan_retries") or 0) + 1
+    return None, last_error
 
 
 def v2_attach_prompt(
