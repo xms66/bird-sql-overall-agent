@@ -9,6 +9,7 @@ Claude Opus 5.5（v4.1/v0.4）或 DeepSeek Flash（v2.1，Anthropic 兼容直连
 |---|---|---|---|
 | `keen_overall/` | `v4.1` | 正式提交基线 | 多轮工具调用 Agent，直接跑题并导出 SQL 预测 |
 | `keen_overall_v2_1/` | `v2.1` | 优化多轮 Agent | 结构化规划与 Answer Contract、规划截断重试、提交前确定性检查与原轨迹反馈；DeepSeek Flash 在 Mini-Dev 500 题上达到 **400/500（80.00%）** |
+| `keen_overall_v2_2/` | `v2.2` | 最新实验版 Agent | 风险门控语义合同、缺失值画像、零值共现簇证据和可选对比二解研究；Mini-Dev 500 实测 **417/500（83.40%）** |
 | `reference_v0.4/` | `v0.4-contract` | 已固化的研究参考版 | Schema Router、Answer Contract、强制语义分叉、诊断修复与 Judge |
 
 `reference_v0.4` 尚未合并进正式提交版 `keen_overall`，目前作为验证和筛选优化模块的参考实现。
@@ -32,6 +33,14 @@ Claude Opus 5.5（v4.1/v0.4）或 DeepSeek Flash（v2.1，Anthropic 兼容直连
 - 可用规划从 432/500 提升到 498/500；旧后置 LLM 审计默认关闭，API 调用从 2,818 降到 2,499，估算费用平均下降约 18.6%
 - 提交前检查在 500 题中仅 4 题触发、6 次重试，触发题回补 0、回退 0；当前尚无独立增益证据，仍需做开关消融
 - 详细成绩见 [keen_overall_v2_1/CURRENT_SCORE.md](keen_overall_v2_1/CURRENT_SCORE.md)，方法来源、验证和保留结论见 [keen_overall_v2_1/OPTIMIZATION_LOG.md](keen_overall_v2_1/OPTIMIZATION_LOG.md)
+
+### 最新实验版：`keen_overall_v2_2`
+
+- **strict EX：417/500（83.40%）**，相对 v2.1 配对净增17题：回补47、回退30、共同正确370、共同错误53
+- 新增实体/COUNT粒度、内容与标识存在语义、每实体零值默认、缺失值画像和跨列零值共现簇证据
+- P3三路对比二解与裁决保留为研究开关，因全量监控中自由裁决净伤害，**默认关闭**
+- superhero +15、financial +6、student_club +4；净增统计上仍不确定（McNemar p≈0.068），未达到90分目标
+- 详见 [keen_overall_v2_2/CURRENT_SCORE.md](keen_overall_v2_2/CURRENT_SCORE.md) 与 [keen_overall_v2_2/OPTIMIZATION_LOG.md](keen_overall_v2_2/OPTIMIZATION_LOG.md)
 
 ### 优化参考版：`reference_v0.4`
 

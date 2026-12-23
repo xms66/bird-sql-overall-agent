@@ -8,6 +8,7 @@
 |---|---|---|---|
 | `keen_overall v4.1` | `keen_overall/` | 正式提交基线 | 多轮工具 Agent，能直接跑题并导出预测 |
 | `keen_overall v2.1` | `keen_overall_v2_1/` | 当前优化多轮 Agent | 预规划与 Answer Contract + 规划截断重试 + 提交前确定性检查；Mini-Dev 500 为 400/500（80.00%） |
+| `keen_overall v2.2` | `keen_overall_v2_2/` | 最新实验版 | 风险门控语义合同、缺失值/零值共现画像、可选P3二解；Mini-Dev 500为417/500（83.40%），未达90目标 |
 | `BIRD-Overall-v0.4-contract` | `reference_v0.4/` | 已固化的研究参考版 | Schema Router、Answer Contract、强制假设、诊断修复与 Judge |
 
 当前正式提交基线仍是 `keen_overall v4.1`。`reference_v0.4` 尚未合并进正式提交包，后续需要通过 W2-W4 的集成和全量回归再决定哪些模块进入生产版本。

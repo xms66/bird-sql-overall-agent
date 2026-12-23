@@ -12,6 +12,7 @@ This repository contains three related versions:
 |---|---|---|---|
 | `keen_overall/` | `v4.1` | Production / submission baseline | Multi-turn tool-using agent that solves a question and returns a verified SQL statement |
 | `keen_overall_v2_1/` | `v2.1` | Optimized multi-turn agent | Structured planning, Answer Contract, bounded plan retry, and deterministic pre-final verification inside the original tool loop; **400/500 (80.00%)** on Mini-Dev 500 with DeepSeek Flash |
+| `keen_overall_v2_2/` | `v2.2` | Latest experimental agent | Risk-gated semantic contracts, missing-value profiles, zero-cluster sentinel evidence, and optional contrastive second-pass research; **417/500 (83.40%)** on Mini-Dev 500 |
 | `reference_v0.4/` | `v0.4-contract` | Frozen research reference | Schema Router, answer contracts, forced hypotheses, execution diagnostics, result clustering, and Opus judging |
 
 `reference_v0.4` is not yet merged into the production `keen_overall` agent.
@@ -45,6 +46,20 @@ the next production improvements.
   and 0 regressions among triggered questions; an ablation is still required.
 - See [keen_overall_v2_1/CURRENT_SCORE.md](keen_overall_v2_1/CURRENT_SCORE.md)
   and [keen_overall_v2_1/OPTIMIZATION_LOG.md](keen_overall_v2_1/OPTIMIZATION_LOG.md).
+
+### v2.2 experimental agent (`keen_overall_v2_2`)
+
+- **Strict EX: 417/500 (83.40%)**, +17 over v2.1 in a paired run
+  (47 recovered, 30 regressed, 370 both correct, 53 both wrong).
+- Adds explicit entity/COUNT grain, content and identifier existence semantics,
+  per-entity zero defaults, missing-value profiles, and cross-column zero-cluster
+  evidence. P3 contrastive second pass is retained but disabled by default after
+  negative selection results.
+- Large gains on `superhero` (+15), `financial` (+6), and `student_club` (+4);
+  net gain is statistically uncertain (McNemar p≈0.068) and the 90% target was
+  not reached.
+- See [keen_overall_v2_2/CURRENT_SCORE.md](keen_overall_v2_2/CURRENT_SCORE.md)
+  and [keen_overall_v2_2/OPTIMIZATION_LOG.md](keen_overall_v2_2/OPTIMIZATION_LOG.md).
 
 ### Reference optimization pipeline (`v0.4-contract`)
 

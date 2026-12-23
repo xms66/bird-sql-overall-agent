@@ -1,0 +1,172 @@
+{
+  "generated_at": "2026-12-23T11:44:27.679703+00:00",
+  "question_count": 500,
+  "v2_1_correct": 400,
+  "v2_2_correct": 417,
+  "net_gain": 17,
+  "both_correct": 370,
+  "only_new_correct_indices": [
+    4,
+    8,
+    24,
+    26,
+    59,
+    66,
+    71,
+    104,
+    114,
+    127,
+    148,
+    211,
+    214,
+    220,
+    224,
+    225,
+    226,
+    227,
+    252,
+    264,
+    266,
+    304,
+    306,
+    323,
+    328,
+    332,
+    343,
+    348,
+    350,
+    352,
+    355,
+    356,
+    357,
+    363,
+    366,
+    369,
+    370,
+    372,
+    377,
+    380,
+    381,
+    387,
+    392,
+    411,
+    420,
+    448,
+    483
+  ],
+  "only_new_correct_count": 47,
+  "only_old_correct_indices": [
+    5,
+    7,
+    40,
+    41,
+    42,
+    58,
+    79,
+    86,
+    93,
+    94,
+    96,
+    113,
+    115,
+    134,
+    153,
+    170,
+    173,
+    185,
+    206,
+    267,
+    283,
+    286,
+    288,
+    354,
+    393,
+    398,
+    436,
+    467,
+    481,
+    494
+  ],
+  "only_old_correct_count": 30,
+  "both_wrong_count": 53,
+  "accuracy_old_pct": 80.0,
+  "accuracy_new_pct": 83.4,
+  "recovered_by_old_failure_category": {
+    "output_contract_or_format": 12,
+    "aggregation_or_grain": 17,
+    "schema_or_join": 8,
+    "gold_or_question_ambiguity": 10
+  },
+  "regressed_by_new_failure_category": {
+    "aggregation_or_grain": 10,
+    "output_contract_or_format": 11,
+    "schema_or_join": 2,
+    "gold_or_question_ambiguity": 7
+  },
+  "plan_available": {
+    "old": 498,
+    "new": 476
+  },
+  "plan_retry_attempts": 260,
+  "plan_retry_successes": 212,
+  "inloop": {
+    "triggered_rows": 13,
+    "attempts": 15,
+    "issue_codes": {
+      "single_row_contract_violation": 2,
+      "deterministic_tiebreak_missing": 1,
+      "missing_value_semantics_conflict": 13,
+      "empty_string_counted": 2
+    },
+    "triggered_rows_that_recovered": [
+      252,
+      264,
+      343,
+      348,
+      370,
+      380,
+      381
+    ],
+    "triggered_rows_that_regressed": [
+      58
+    ]
+  },
+  "statuses": {
+    "old": {
+      "ok": 499,
+      "fallback": 1
+    },
+    "new": {
+      "ok": 497,
+      "fallback": 3
+    }
+  },
+  "tokens_and_cost": {
+    "old": {
+      "api_calls": 2499,
+      "cache_miss_input": 4386205,
+      "cache_hit_input": 25725307,
+      "cache_write_input": 0,
+      "output": 3233574,
+      "estimated_cny_offpeak": 17.835,
+      "estimated_cny_peak": 35.67,
+      "estimated_cny_range": [
+        17.835,
+        35.67
+      ]
+    },
+    "new": {
+      "api_calls": 2708,
+      "cache_miss_input": 4883692,
+      "cache_hit_input": 28754265,
+      "cache_write_input": 0,
+      "output": 5140183,
+      "estimated_cny_offpeak": 26.0195,
+      "estimated_cny_peak": 52.039,
+      "estimated_cny_range": [
+        26.0195,
+        52.039
+      ]
+    }
+  }
+}
