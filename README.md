@@ -3,13 +3,15 @@
 中文版：[README.zh-CN.md](README.zh-CN.md)
 
 Text-to-SQL agent workspace for the **BIRD-SQL Overall** leaderboard, using a
-closed-source LLM API (`anthropic/claude-opus-5.5` through OpenRouter).
+closed-source LLM API (`anthropic/claude-opus-5.5` through OpenRouter and
+`deepseek-flash` through the DeepSeek Anthropic-compatible endpoint).
 
-This repository contains two related versions:
+This repository contains three related versions:
 
 | Component | Version | Status | Purpose |
 |---|---|---|---|
 | `keen_overall/` | `v4.1` | Production / submission baseline | Multi-turn tool-using agent that solves a question and returns a verified SQL statement |
+| `keen_overall_v2/` | `v2` | Optimized multi-turn agent | Adds structured planning, Answer Contract, and risk-gated audit to the original tool loop; **382/500 (76.40%)** on Mini-Dev 500 with DeepSeek Flash |
 | `reference_v0.4/` | `v0.4-contract` | Frozen research reference | Schema Router, answer contracts, forced hypotheses, execution diagnostics, result clustering, and Opus judging |
 
 `reference_v0.4` is not yet merged into the production `keen_overall` agent.
@@ -26,6 +28,18 @@ the next production improvements.
 - Checkpoint B (no demonstration examples): **81.94 Dev EX**
 - Every accepted SQL is executed before submission.
 - The checkpoint is selected with `--checkpoint A` or `--checkpoint B`.
+
+### v2 agent (`keen_overall_v2`)
+
+- Dataset: BIRD Mini-Dev 1024 SQLite, full 500 questions
+- Model: `deepseek-flash` via DeepSeek Anthropic-compatible endpoint
+- **Strict EX: 382/500 (76.40%)**
+- Adds structured plan, Answer Contract, and risk-gated audit to the original
+  single multi-turn tool loop.
+- Same-model evidence: on the 55 Mini-Dev questions missed by the Opus baseline,
+  DeepSeek v2 scores 29/55 vs 25/55 for the original DeepSeek agent (+4).
+- See [keen_overall_v2/CURRENT_SCORE.md](keen_overall_v2/CURRENT_SCORE.md) for
+  comparisons, failure taxonomy, and cost.
 
 ### Reference optimization pipeline (`v0.4-contract`)
 
@@ -80,6 +94,13 @@ keen_overall/                 Production BIRD Overall agent (v4.1)
   vendor/                     Prompt builder, SQLite tools, M-Schema generator
   data/train_examples.jsonl   BIRD-train examples used by Checkpoint A
 
+keen_overall_v2/              Optimized multi-turn agent (v2)
+  run.py                      same CLI, plus v2 plan/contract/audit controls
+  agent.py                    multi-turn agent + DeepSeek direct adapter
+  v2_contract.py              Answer Contract, plan, risk audit helpers
+  taxonomy.py                 post-hoc failure classification
+  CURRENT_SCORE.md            Mini-Dev 500 score: 382/500 (76.40%)
+
 reference_v0.4/               Frozen Schema Router / contract reference pipeline
   schema_router_v2_experiment.py
   schema_router_v3_opus_only.py
@@ -130,6 +151,24 @@ python keen_overall/run.py export \
 
 More command details are in [keen_overall/README.md](keen_overall/README.md).
 
+## Quick start: v2 agent
+
+The v2 agent keeps the original tool protocol and adds planning + Answer
+Contract + risk-gated audit. See [keen_overall_v2/README.md](keen_overall_v2/README.md)
+for the full flow and ablation flags.
+
+```bash
+export DEEPSEEK_API_KEY="your-key"
+python -I keen_overall_v2/run.py run \
+  --api-format deepseek_anthropic \
+  --model deepseek-flash \
+  --checkpoint B \
+  --questions /path/to/mini_dev.json \
+  --db-root /path/to/dev_databases \
+  --schema-dir /path/to/mschema \
+  --out work/run_v2
+```
+
 ## Quick start: v0.4 reference pipeline
 
 The reference pipeline expects external BIRD Dev files, M-Schema files, and
@@ -165,7 +204,8 @@ python reference_v0.4/batch_run_v4_remaining265.py \
 
 - No API keys, private keys, or `.env` files are tracked.
 - No BIRD test databases or private query results are included.
-- `keen_overall/data/train_examples.jsonl` contains BIRD-train question/SQL
+- `keen_overall/data/train_examples.jsonl` and
+  `keen_overall_v2/data/train_examples.jsonl` contain BIRD-train question/SQL
   examples required by Checkpoint A.
 - BIRD Dev/Test databases and `dev.json` must be supplied externally.
 - Inference and repair never receive gold SQL. Gold is only used in offline

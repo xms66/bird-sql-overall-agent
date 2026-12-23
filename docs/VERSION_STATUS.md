@@ -1,12 +1,13 @@
 # 版本状态说明
 
-日期：2026-12-16
+日期：2026-12-23
 
 ## 1. 版本总览
 
 | 版本 | 位置 | 状态 | 用途 |
 |---|---|---|---|
 | `keen_overall v4.1` | `keen_overall/` | 正式提交基线 | 多轮工具 Agent，能直接跑题并导出预测 |
+| `keen_overall v2` | `keen_overall_v2/` | 优化多轮 Agent | 原版工具循环 + 预规划 + Answer Contract + 风险审计；Mini-Dev 500 为 382/500（76.40%） |
 | `BIRD-Overall-v0.4-contract` | `reference_v0.4/` | 已固化的研究参考版 | Schema Router、Answer Contract、强制假设、诊断修复与 Judge |
 
 当前正式提交基线仍是 `keen_overall v4.1`。`reference_v0.4` 尚未合并进正式提交包，后续需要通过 W2-W4 的集成和全量回归再决定哪些模块进入生产版本。
@@ -22,7 +23,19 @@
 - 1534 题 Dev 的运行时间约 25 分钟（8 workers），成本约 $105-$112
 - GPU：不需要；仅需 CPU 和 OpenRouter API
 
-## 3. 研究参考版：v0.4-contract
+## 3. 多轮优化版：keen_overall_v2
+
+- 基座：由 `keen_overall v4.1` 复制，不替换原版单条多轮工具闭环
+- 当前评测模型：DeepSeek Flash（`deepseek-flash`，Anthropic Messages 直连）
+- 当前评测集：BIRD Mini-Dev 1024 SQLite 完整 500 题
+- **当前严格执行准确率：382/500（76.40%）**
+- 机制：规则推导 Answer Contract → 独立结构化预规划 → 注入原版 Agent 问题消息 → 原版工具轨迹 → 风险触发独立审计（默认 keep）
+- 机制统计：规划成功 432/500；风险审计触发 485/500；审计接受替换 13/500；500 题全部完成（499 ok，1 fallback）
+- 同模型证据：55 道基线错题中 DeepSeek v2 为 29/55，原版 DeepSeek v1 为 25/55（+4）
+- 跨模型对照：Opus 基线 445/500（89.00%），Opus v4 404/500（80.80%）；与 DeepSeek v2 的差距包含模型能力差异，不能全部归因于 v2 架构
+- 完整成绩说明见 `keen_overall_v2/CURRENT_SCORE.md`
+
+## 4. 研究参考版：v0.4-contract
 
 已固化的新增机制：
 
@@ -33,7 +46,7 @@
 5. **执行诊断与受控修复**：行数、yes/no、NULL 过滤和 tie-break 诊断；确定性 NULL 变体和最多 2 次契约修复。
 6. **结果簇去重与统一 Judge**：按执行结果聚类，Judge 只看结果簇代表；推理过程不使用 gold。
 
-## 4. v0.4 当前实测结果
+## 5. v0.4 当前实测结果
 
 ### 10 题开发集（清理版 Dev1106）
 
@@ -62,7 +75,7 @@
 - **Dev 908 的 gold 冲突**：原始 Dev 与清理版 gold 对 `lapTimes.lap` 和输出列顺序要求不同，不适合写题目级硬编码。
 - **v0.4 尚未集成正式 Agent**：v0.4 目前使用预计算 M-Schema 做批量试验；正式 `keen_overall` 拥有多轮 `sqlite_query / peek / bm25` 工具循环，二者尚未合并。
 
-## 5. 后续判断标准
+## 6. 后续判断标准
 
 - 选择器必须在冻结候选池上先证明净收益，再看全量 Dev/held-out/mutation。
 - 修复候选只有在覆盖准确率提升时才允许覆盖 Expanded。

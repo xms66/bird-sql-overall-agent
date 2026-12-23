@@ -1,0 +1,58 @@
+{
+ "note": "Verbatim copies; never edit them here. agent.py adapts them at import time (prompt dir pin, tokenizer).",
+ "files": {
+  "vendor/sqlite_tools.py": {
+   "source": "upstream/database_tools/sqlite_tools.py",
+   "sha256": "9e7639fbf1ccca2143ff776ae9ff909e7b87000a7cc7eb3999bd1c9b62cbd1d4"
+  },
+  "vendor/prompt_builder.py": {
+   "source": "upstream/train_prompt/retoolsql_prompt/prompt_builder.py",
+   "sha256": "a9c5cc4b0422ee2c08c051331a9d3d8a604f5e90656ddfbfa11c67e2e6fb83c9"
+  },
+  "vendor/v4.1/system_prompt.txt": {
+   "source": "upstream/train_prompt/retoolsql_prompt/v4.1/system_prompt.txt",
+   "sha256": "4a60dc52bfd6b6f5674f82b46c8ab4ee5bc2323be49a0735ba3caaa60d31dfd1"
+  },
+  "vendor/v4.1/fewshot.json": {
+   "source": "upstream/train_prompt/retoolsql_prompt/v4.1/fewshot.json",
+   "sha256": "2b21aadd4c3305b6efbfb73ca65f12c42cf21ac4c386b36ba75f57aabb183660"
+  },
+  "vendor/v4.1/user_template.txt": {
+   "source": "upstream/train_prompt/retoolsql_prompt/v4.1/user_template.txt",
+   "sha256": "9a6f754ac658acdf77f0690dc78ad827530107fcd46b884fc26c7d47af8aa506"
+  },
+  "vendor/v4.1/sft_teacher_prompt.txt": {
+   "source": "upstream/train_prompt/retoolsql_prompt/v4.1/sft_teacher_prompt.txt",
+   "sha256": "431146a9ac3e73602ee1c0c69b79e92bca332d5b5aecd529d05e40abb9f68a67"
+  },
+  "vendor/generate_mschema.py": {
+   "source": "upstream/dataset/m_schema/generate_mschema.py",
+   "sha256": "6beb57a1e7a3afb300a47bd2d4837f87779119d947d637c30caf7b9f84c37399"
+  },
+  "vendor/tiktoken_cache/9b5ad71b2ce5302211f9c61530b329a4922fc6a4": {
+   "source": "tiktoken cl100k_base encoding cache; sha256 is tiktoken's expected hash",
+   "sha256": "223921b76ee99bde995b7ff738513eef100fb51d18c93597a113bcffe865b2a7"
+  },
+  "vendor/v4/system_prompt.txt": {
+   "source": "upstream/train_prompt/retoolsql_prompt/v4/system_prompt.txt (prompt_builder requires v4/ to exist at import; agent.py then pins v4.1)",
+   "sha256": "4a60dc52bfd6b6f5674f82b46c8ab4ee5bc2323be49a0735ba3caaa60d31dfd1"
+  },
+  "vendor/v4/fewshot.json": {
+   "source": "upstream/train_prompt/retoolsql_prompt/v4/fewshot.json (prompt_builder requires v4/ to exist at import; agent.py then pins v4.1)",
+   "sha256": "16bf70b428bb637e9983a0a0e94a2c677daf204c59d90f59c5bf3f1ddca5e5ff"
+  },
+  "vendor/v4/user_template.txt": {
+   "source": "upstream/train_prompt/retoolsql_prompt/v4/user_template.txt (prompt_builder requires v4/ to exist at import; agent.py then pins v4.1)",
+   "sha256": "9a6f754ac658acdf77f0690dc78ad827530107fcd46b884fc26c7d47af8aa506"
+  },
+  "vendor/v4/sft_teacher_prompt.txt": {
+   "source": "upstream/train_prompt/retoolsql_prompt/v4/sft_teacher_prompt.txt (prompt_builder requires v4/ to exist at import; agent.py then pins v4.1)",
+   "sha256": "431146a9ac3e73602ee1c0c69b79e92bca332d5b5aecd529d05e40abb9f68a67"
+  },
+  "vendor/turn_parser.py": {
+   "source": "lines 166-383 of upstream/train_prompt/test_retoolsql_prompt.py (file sha256 e47ce56a1a3b...), plus imports",
+   "slice_sha256": "b32128f58864798f1e663680d042db149b80ca26b4f8b396a7f407828706f087",
+   "sha256": "e228ccabd12ac062a0b48ed6dbaba20d4e7b45ee1f72725329e4de566e0758c9"
+  }
+ }
+}

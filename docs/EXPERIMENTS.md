@@ -45,3 +45,18 @@ Judge 选中来源：
 2. Judge 误杀是当前最大瓶颈：37/80 和 34/110 的正确候选被丢弃。
 3. `contract_repair` 与 NULL 变体被选中 9 次但 0 次正确，必须门控。
 4. 下一阶段应优先做选择器、结果共识、双顺序 Pairwise Judge 和置信门控，而不是继续扩大候选数量。
+
+## 5. 最新进展：keen_overall_v2（Mini-Dev 500）
+
+2026-12-21 使用 DeepSeek Flash 对 `keen_overall_v2` 完成 BIRD Mini-Dev 1024 SQLite 完整 500 题评测：
+
+| 指标 | 结果 |
+|---|---:|
+| strict EX | **382/500（76.40%）** |
+| 规划成功 | 432/500 |
+| 风险审计触发 | 485/500 |
+| 审计接受替换 | 13/500 |
+| 55 题基线错题：DeepSeek v2 vs 原版 DeepSeek v1 | 29/55 vs 25/55（+4） |
+| Opus 基线 / Opus v4（跨模型参照） | 445/500 / 404/500 |
+
+该结果的完整口径、失败分层与成本估算见 `keen_overall_v2/CURRENT_SCORE.md`。v2 的收益主要来自预规划与 Answer Contract 注入原版工具循环，独立审计当前是保守安全层。

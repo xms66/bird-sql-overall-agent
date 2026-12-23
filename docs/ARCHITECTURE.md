@@ -1,9 +1,10 @@
 # 系统架构说明
 
-当前仓库包含两个层级的做题系统：
+当前仓库包含三个做题系统：
 
 1. **正式提交 Agent**：`keen_overall v4.1`，多轮工具 Agent，负责真正跑题。
-2. **研究参考流水线**：`reference_v0.4`，用于验证 Schema Router、Answer Contract、强制假设、修复和 Judge，候选模块验证后再合并到正式 Agent。
+2. **优化多轮 Agent**：`keen_overall_v2`，在原版单条工具循环上增加预规划、Answer Contract 和风险审计。
+3. **研究参考流水线**：`reference_v0.4`，用于验证 Schema Router、Answer Contract、强制假设、修复和 Judge，候选模块验证后再合并到正式 Agent。
 
 ## 1. 正式 Agent：keen_overall v4.1
 
@@ -27,7 +28,30 @@ Question + Evidence + db_id
 - 支持断点续跑、并发 worker、异常熔断和结果回退。
 - 默认 Checkpoint A 使用 3 个 BIRD 训练示例；Checkpoint B 不使用示例。
 
-## 2. v0.4 参考流水线
+## 2. 优化多轮 Agent：keen_overall_v2
+
+v2 保持原版的单条多轮工具闭环，不替换查库和验证流程；新增内容围绕原版轨迹前后两层：
+
+```text
+Question + Evidence + Full M-Schema
+  -> 纯规则推导 Answer Contract
+  -> 独立 gold-free 规划调用：实体/过滤/JOIN/粒度/输出/探测建议
+       （规划失败时降级，仍保留 Answer Contract）
+  -> Answer Contract + 结构化 plan 追加到原版问题消息
+  -> 原版单条多轮工具轨迹
+       sqlite_query / sqlite_peek / bm25_search_sqlite
+  -> choose_final_sql
+  -> 执行最终 SQL + 风险诊断
+       fallback / 空结果 / 行数 / yes-no / NULL / tie-break / 实体去重
+       / 格式 / known-value 等
+  -> 无风险：直接提交原版最终 SQL
+     高风险：独立语义审计（默认 keep），仅在证据充分时替换
+  -> results.jsonl + strict EX + taxonomy.py 错误分层
+```
+
+当前 500 题结果：DeepSeek Flash 配 v2 为 **382/500（76.40%）**；同模型 55 道基线错题为 29/55，对比原版 DeepSeek v1 的 25/55 净增 4 题。详见 `keen_overall_v2/CURRENT_SCORE.md`。
+
+## 3. v0.4 参考流水线
 
 ![端到端架构](diagrams/01_end_to_end_architecture.png)
 
@@ -73,7 +97,7 @@ Schema 构造
   Original Dev gold / cleaned Dev1106 gold（仅评分）
 ```
 
-### 2.1 Answer Contract 与假设规划
+### 3.1 Answer Contract 与假设规划
 
 ![Answer Contract 与假设规划](diagrams/02_contract_hypothesis_generation.png)
 
@@ -81,7 +105,7 @@ Schema 构造
 - 假设规划器生成四类结构：语义歧义字段、桥接路径、字面量匹配方式、Observed Domain 领域值。
 - 同一题的不同候选共享同一个 Answer Contract，避免每个候选随意改变输出口径。
 
-### 2.2 执行、修复、聚类与裁决
+### 3.2 执行、修复、聚类与裁决
 
 ![执行与裁决](diagrams/03_execution_judge_selection.png)
 
@@ -90,7 +114,7 @@ Schema 构造
 - NULL 变体是确定性 AST 变换；契约修复由 Opus 完成，且受最大次数限制。
 - Judge 只看去重后的结果簇代表，避免相同执行结果靠多候选获得多数票。
 
-## 3. 数据与控制边界
+## 4. 数据与控制边界
 
 - `reference_v0.4` 的 Router、生成器、修复器和 Judge 都不读取 gold SQL。
 - gold 只在推理完成后用于离线评分。
@@ -98,18 +122,19 @@ Schema 构造
 - 批处理控制面提供原子落盘、断点续跑、状态文件、成本统计和失败重试。
 - 架构图源文件位于 `docs/diagrams/`，包括 PNG 和 Mermaid `.mmd`。
 
-## 4. 当前分离与集成缺口
+## 5. 当前分离与集成缺口
 
-| 能力 | keen_overall v4.1 | reference_v0.4 | 后续动作 |
-|---|---|---|---|
-| 多轮 sqlite_query/peek/BM25 | 有 | 未接入批量候选 | 合并到低置信度/空结果类型化修复 |
-| Schema Router / 双路 | 无独立阶段 | 有 | 在正式 Agent 前增加可选路由层 |
-| Answer Contract | 主要是 Prompt 规则 | 结构化契约 | 验证后接入正式生成 |
-| 多候选与结果簇 | 单轨迹 | 有 | 先改进选择器，再按置信度启用多候选 |
-| 断点续跑/成本 | 有 | 有 | 统一运行配置与观测格式 |
-| 双 Checkpoint | 有 A/B | 尚未生成 | 第一月末尾冻结 Conservative/Aggressive |
+| 能力 | keen_overall v4.1 | keen_overall v2 | reference_v0.4 | 后续动作 |
+|---|---|---|---|---|
+| 多轮 sqlite_query/peek/BM25 | 有 | 有（继承原版） | 未接入批量候选 | 合并到低置信度/空结果类型化修复 |
+| Schema Router / 双路 | 无独立阶段 | 无独立阶段 | 有 | 在正式 Agent 前增加可选路由层 |
+| Answer Contract | 主要是 Prompt 规则 | 前置结构化契约 | 结构化契约 | 验证后统一到正式生成 |
+| 多候选与结果簇 | 单轨迹 | 单轨迹 | 有 | 先改进选择器，再按置信度启用多候选 |
+| 风险审计 | 无 | 风险触发独立审计，默认 keep | Judge + 受控修复 | 校准覆盖阈值，避免误覆盖 |
+| 断点续跑/成本 | 有 | 有（继承原版） | 有 | 统一运行配置与观测格式 |
+| 双 Checkpoint | 有 A/B | 有（继承原版） | 尚未生成 | 第一月末尾冻结 Conservative/Aggressive |
 
-## 5. 论文与方案对应
+## 6. 论文与方案对应
 
 - AskData：字段语义、Schema Linking、候选检查、结果集比较。
 - Agentar-Scale-SQL：多样化生成、迭代修复、Tournament Selection。
