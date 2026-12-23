@@ -48,4 +48,4 @@
 | schema_or_join | 11 |
 | numeric_precision_or_gold | 2 |
 
-完整依据见 [OPTIMIZATION_LOG.md](OPTIMIZATION_LOG.md) 与 [500 题结果报告](experiments/RESULTS_v2_1_DeepSeek_MiniDev500_20261223.md)。
+完整依据见 [OPTIMIZATION_LOG.md](OPTIMIZATION_LOG.md)、[500 题结果报告](experiments/RESULTS_v2_1_DeepSeek_MiniDev500_20261223.md) 与 [成绩/数据质量复核](experiments/EVALUATION_AND_DATA_QUALITY_20261223.md)。
