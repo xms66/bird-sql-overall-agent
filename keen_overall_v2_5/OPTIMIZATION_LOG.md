@@ -26,7 +26,7 @@
 | 30题v2.4正确题 | 零改选，30/30保持正确 |
 | **全量500** | **423→427，回补4、回退0；13替换，11最终正确** |
 
-全量状态：477 ok，22 spec_parse_failed，1 solver_parse_failed；失败保留v2.4。增量约956次API调用，估算费用¥18.15–36.30。
+全量状态：477 ok，22 spec_parse_failed，1 solver_parse_failed；失败保留v2.4。最终487题保留v2.4、13题采用Spec Agent新SQL。已记录telemetry为956次调用，22道失败题未写入telemetry，实际至少约978次；¥18.15–36.30仅覆盖已记录调用，实际略高。
 
 ## 判断
 
