@@ -13,6 +13,7 @@ This repository contains three related versions:
 | `keen_overall/` | `v4.1` | Production / submission baseline | Multi-turn tool-using agent that solves a question and returns a verified SQL statement |
 | `keen_overall_v2_1/` | `v2.1` | Optimized multi-turn agent | Structured planning, Answer Contract, bounded plan retry, and deterministic pre-final verification inside the original tool loop; **400/500 (80.00%)** on Mini-Dev 500 with DeepSeek Flash |
 | `keen_overall_v2_2/` | `v2.2` | Latest experimental agent | Risk-gated semantic contracts, missing-value profiles, zero-cluster sentinel evidence, and optional contrastive second-pass research; **417/500 (83.40%)** on Mini-Dev 500 |
+| `keen_overall_v2_3/` | `v2.3` | Verifiable reranker | Freezes v2.2 answers, generates contrastive candidates, and selects only by deterministic contract/database features without a free-form LLM judge; **419/500 (83.80%)** |
 | `reference_v0.4/` | `v0.4-contract` | Frozen research reference | Schema Router, answer contracts, forced hypotheses, execution diagnostics, result clustering, and Opus judging |
 
 `reference_v0.4` is not yet merged into the production `keen_overall` agent.
@@ -60,6 +61,22 @@ the next production improvements.
   not reached.
 - See [keen_overall_v2_2/CURRENT_SCORE.md](keen_overall_v2_2/CURRENT_SCORE.md)
   and [keen_overall_v2_2/OPTIMIZATION_LOG.md](keen_overall_v2_2/OPTIMIZATION_LOG.md).
+
+### v2.3 verifiable reranker (`keen_overall_v2_3`)
+
+- Freezes the v2.2 final SQL and generates three contrastive candidates with
+  the same DeepSeek model. There is no free-form judge.
+- Candidates replace v2.2 only when objective execution/contract/profile
+  features give a strictly higher score with no new hard violation.
+- **Strict EX: 419/500 (83.80%)**, +2 over v2.2 (5 recovered, 3 regressed,
+  414 both correct, 78 both wrong). It changed 17 rows, of which 7 became
+  correct.
+- A 30-question v2.2-wrong sample recovered 4; a 30-question v2.2-correct
+  control changed 0 rows. Incremental cost was about ¥16.25–32.49.
+- Kestrel-SQL's system implementation is closed source; only reports,
+  predictions and replay scripts are public. v2.3 borrows the general ideas of
+  database profiling, contrastive candidate synthesis and deterministic
+  verification, not its code.
 
 ### Reference optimization pipeline (`v0.4-contract`)
 

@@ -10,6 +10,7 @@ Claude Opus 5.5（v4.1/v0.4）或 DeepSeek Flash（v2.1，Anthropic 兼容直连
 | `keen_overall/` | `v4.1` | 正式提交基线 | 多轮工具调用 Agent，直接跑题并导出 SQL 预测 |
 | `keen_overall_v2_1/` | `v2.1` | 优化多轮 Agent | 结构化规划与 Answer Contract、规划截断重试、提交前确定性检查与原轨迹反馈；DeepSeek Flash 在 Mini-Dev 500 题上达到 **400/500（80.00%）** |
 | `keen_overall_v2_2/` | `v2.2` | 最新实验版 Agent | 风险门控语义合同、缺失值画像、零值共现簇证据和可选对比二解研究；Mini-Dev 500 实测 **417/500（83.40%）** |
+| `keen_overall_v2_3/` | `v2.3` | 可验证重排器 | 冻结v2.2首解，生成对比候选，仅按确定性合同/数据库特征改选，不使用自由LLM Judge；Mini-Dev 500 **419/500（83.80%）** |
 | `reference_v0.4/` | `v0.4-contract` | 已固化的研究参考版 | Schema Router、Answer Contract、强制语义分叉、诊断修复与 Judge |
 
 `reference_v0.4` 尚未合并进正式提交版 `keen_overall`，目前作为验证和筛选优化模块的参考实现。
@@ -41,6 +42,14 @@ Claude Opus 5.5（v4.1/v0.4）或 DeepSeek Flash（v2.1，Anthropic 兼容直连
 - P3三路对比二解与裁决保留为研究开关，因全量监控中自由裁决净伤害，**默认关闭**
 - superhero +15、financial +6、student_club +4；净增统计上仍不确定（McNemar p≈0.068），未达到90分目标
 - 详见 [keen_overall_v2_2/CURRENT_SCORE.md](keen_overall_v2_2/CURRENT_SCORE.md) 与 [keen_overall_v2_2/OPTIMIZATION_LOG.md](keen_overall_v2_2/OPTIMIZATION_LOG.md)
+
+### 可验证选择版：`keen_overall_v2_3`
+
+- 冻结v2.2最终SQL，同模型生成三路对比候选；彻底移除自由文本裁决器
+- 只有执行/合同/数据库画像等确定性特征严格更高且无新增硬违规时，候选才能覆盖v2.2
+- **strict EX：419/500（83.80%）**，相对v2.2回补5、回退3，净增2；改选17题，其中7题最终正确
+- 30道v2.2错题小样本回补4/30；30道v2.2正确题对照0题改选；增量估算费用约¥16.25–32.49
+- Kestrel-SQL系统实现闭源，公开的是报告、预测与复评脚本；v2.3借鉴其数据库画像、对比候选和确定性验证思路，而非源码
 
 ### 优化参考版：`reference_v0.4`
 

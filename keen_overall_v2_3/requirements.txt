@@ -1,0 +1,4 @@
+# Python 3.11. No GPU. Versions are the ones the dev results were produced with.
+openai==3.35.1
+sqlglot==30.23.0
+tiktoken==0.14.0

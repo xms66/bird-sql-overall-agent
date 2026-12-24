@@ -1,0 +1,39 @@
+{
+  "question_count": 500,
+  "v2_2_correct": 417,
+  "v2_3_correct": 419,
+  "net_gain": 2,
+  "both_correct": 414,
+  "only_v2_3_correct": [
+    5,
+    42,
+    67,
+    176,
+    286
+  ],
+  "only_v2_2_correct": [
+    82,
+    127,
+    351
+  ],
+  "both_wrong": 78,
+  "changed_count": 17,
+  "changed_correct_count": 7,
+  "changed_to_wrong": [
+    82,
+    127,
+    351
+  ],
+  "changed_to_correct": [
+    5,
+    42,
+    67,
+    176,
+    286
+  ],
+  "strategy_counts": {
+    "v2.3_contrast_contract": 4,
+    "v2.3_contrast_missing": 7,
+    "v2.3_contrast_grain": 6
+  }
+}
