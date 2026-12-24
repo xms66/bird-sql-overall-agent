@@ -14,6 +14,7 @@ This repository contains three related versions:
 | `keen_overall_v2_1/` | `v2.1` | Optimized multi-turn agent | Structured planning, Answer Contract, bounded plan retry, and deterministic pre-final verification inside the original tool loop; **400/500 (80.00%)** on Mini-Dev 500 with DeepSeek Flash |
 | `keen_overall_v2_2/` | `v2.2` | Latest experimental agent | Risk-gated semantic contracts, missing-value profiles, zero-cluster sentinel evidence, and optional contrastive second-pass research; **417/500 (83.40%)** on Mini-Dev 500 |
 | `keen_overall_v2_3/` | `v2.3` | Verifiable reranker | Freezes v2.2 answers, generates contrastive candidates, and selects only by deterministic contract/database features without a free-form LLM judge; **419/500 (83.80%)** |
+| `keen_overall_v2_4/` | `v2.4` | Structured semantic reranker | Adds quantifier and temporal/unit candidate templates plus differential semantic features; **423/500 (84.60%)** |
 | `reference_v0.4/` | `v0.4-contract` | Frozen research reference | Schema Router, answer contracts, forced hypotheses, execution diagnostics, result clustering, and Opus judging |
 
 `reference_v0.4` is not yet merged into the production `keen_overall` agent.
@@ -77,6 +78,20 @@ the next production improvements.
   predictions and replay scripts are public. v2.3 borrows the general ideas of
   database profiling, contrastive candidate synthesis and deterministic
   verification, not its code.
+
+### v2.4 structured semantic reranker (`keen_overall_v2_4`)
+
+- Freezes v2.3 answers, generates five contrastive candidate types, and
+  selects with deterministic differential features; no free-form judge.
+- Adds quantifier (`only/all/no other/not`, ties, per-entity zero) and
+  temporal/unit (`as-of`, local time, percent/fraction, stored total, output
+  type) candidate templates plus counted-noun and semantic-delta features.
+- **Strict EX: 423/500 (84.60%)**, +4 over v2.3 (10 recovered, 6 regressed,
+  413 both correct, 71 both wrong). It changed 55 rows, of which 41 remained or
+  became correct.
+- A 30-question v2.3-wrong sample recovered 7; a 30-question v2.3-correct
+  control remained 30/30 correct. Incremental cost was ¥19.19–38.38.
+- The 90% target remains unmet by 27 questions.
 
 ### Reference optimization pipeline (`v0.4-contract`)
 
