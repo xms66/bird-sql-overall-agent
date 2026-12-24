@@ -12,6 +12,7 @@ Claude Opus 5.5（v4.1/v0.4）或 DeepSeek Flash（v2.1，Anthropic 兼容直连
 | `keen_overall_v2_2/` | `v2.2` | 最新实验版 Agent | 风险门控语义合同、缺失值画像、零值共现簇证据和可选对比二解研究；Mini-Dev 500 实测 **417/500（83.40%）** |
 | `keen_overall_v2_3/` | `v2.3` | 可验证重排器 | 冻结v2.2首解，生成对比候选，仅按确定性合同/数据库特征改选，不使用自由LLM Judge；Mini-Dev 500 **419/500（83.80%）** |
 | `keen_overall_v2_4/` | `v2.4` | 结构化语义重排器 | 新增量词与时间/单位候选模板及差分语义特征；Mini-Dev 500 **423/500（84.60%）** |
+| `keen_overall_v2_5/` | `v2.5-实验` | 多Agent单元研究 | 拆分Semantic Spec Agent与Spec SQL Agent；能生成新正确候选，但安全替换尚未解决，不跑全量 |
 | `reference_v0.4/` | `v0.4-contract` | 已固化的研究参考版 | Schema Router、Answer Contract、强制语义分叉、诊断修复与 Judge |
 
 `reference_v0.4` 尚未合并进正式提交版 `keen_overall`，目前作为验证和筛选优化模块的参考实现。

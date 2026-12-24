@@ -11,6 +11,7 @@
 | `keen_overall v2.2` | `keen_overall_v2_2/` | 最新实验版 | 风险门控语义合同、缺失值/零值共现画像、可选P3二解；Mini-Dev 500为417/500（83.40%），未达90目标 |
 | `keen_overall v2.3` | `keen_overall_v2_3/` | 可验证重排版 | 冻结v2.2结果，确定性特征选择对比候选；Mini-Dev 500为419/500（83.80%），未达90目标 |
 | `keen_overall v2.4` | `keen_overall_v2_4/` | 结构化语义重排版 | 五类对比候选+差分量词/时间/单位特征；Mini-Dev 500为423/500（84.60%） |
+| `keen_overall v2.5` | `keen_overall_v2_5/` | 多Agent实验研究 | 语义规约Agent生成新候选；10错题中4/9新SQL正确，但严格替换仅安全回补1题，未进入主链 |
 | `BIRD-Overall-v0.4-contract` | `reference_v0.4/` | 已固化的研究参考版 | Schema Router、Answer Contract、强制假设、诊断修复与 Judge |
 
 当前正式提交基线仍是 `keen_overall v4.1`。`reference_v0.4` 尚未合并进正式提交包，后续需要通过 W2-W4 的集成和全量回归再决定哪些模块进入生产版本。

@@ -1,0 +1,276 @@
+#!/usr/bin/env python3
+"""Two-role experimental workflow on a fixed unit sample.
+
+Role 1: Semantic Spec Agent (no candidate SQL anchoring).
+Code executes its read-only probes.
+Role 2: Spec SQL Agent solves from the verified specification.
+v2.4 deterministic scorer decides whether the new SQL may replace the baseline.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import threading
+import time
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from pathlib import Path
+from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from keen_overall_v2_4 import agent as A  # noqa: E402
+from keen_overall_v2_4 import rerank as R  # noqa: E402
+from keen_overall_v2_4 import v2_contract as V2  # noqa: E402
+
+
+SPEC_SYSTEM = """You are a semantic specification specialist for SQLite BIRD questions.
+Do not write the final answer SQL. Read the question, Evidence and full M-Schema.
+Produce a detailed machine-checkable specification covering:
+- counted/measured unit, canonical entity key, DISTINCT need and denominator;
+- join path, driving rows and whether unmatched entities must be retained;
+- every filter, quantifier (exists/not exists/only/all/any), NULL and placeholder policy;
+- temporal semantics (exact day, range, latest/as-of snapshot, local time);
+- unit normalization (0..1 ratio vs 0..100 percent), rounding and output types;
+- output columns, row cardinality and tie behavior.
+When a database value convention is uncertain, request at most FOUR read-only SQLite
+SELECT probes that return compact evidence. Do not request writes.
+Return strict JSON:
+{
+ "spec": {
+  "counted_unit": "...",
+  "canonical_key": "table.column or null",
+  "grain_and_distinct": "...",
+  "joins_and_driving_rows": "...",
+  "filters_and_quantifiers": ["..."],
+  "null_and_placeholder_policy": "...",
+  "temporal_semantics": "...",
+  "units_and_rounding": "...",
+  "output_shape_and_ties": "...",
+  "risks": ["..."]
+ },
+ "probes": [{"purpose": "...", "sql": "SELECT ..."}]
+}"""
+
+SOLVER_SYSTEM = """You are a SQL specialist solving from a verified semantic specification.
+Use the Question, Evidence, M-Schema, specification and probe observations.
+Follow exact schema names and SQLite semantics. Return strict JSON only:
+{"sql":"one complete executable WITH/SELECT statement","reason":"..."}.
+Do not invent values contradicted by probe evidence."""
+
+
+def _complete_json(llm: A.DeepSeekLLM, cfg: A.AgentConfig, messages: list[dict], max_tokens: int):
+    tele = A.new_telemetry()
+    raw, finish = llm.complete(messages, 0.0, tele, max_tokens=max_tokens)
+    obj = V2.parse_json_object(raw)
+    return obj, raw, finish, tele
+
+
+def solve_one(
+    index: int,
+    question: dict[str, Any],
+    base_row: dict[str, Any],
+    schema_root: Path,
+    db_root: Path,
+    llm: A.DeepSeekLLM,
+    cfg: A.AgentConfig,
+) -> dict[str, Any]:
+    db_id = question["db_id"]
+    db_file = db_root / db_id / f"{db_id}.sqlite"
+    schema_text = (schema_root / f"{db_id}.txt").read_text(encoding="utf-8")
+    contract = A.v2_answer_contract(question["question"], question.get("evidence") or "")
+    base_sql = str(base_row["sql"])
+    telemetry = A.new_telemetry()
+    started = time.time()
+
+    spec_messages = [
+        {"role": "system", "content": SPEC_SYSTEM},
+        {
+            "role": "user",
+            "content": (
+                f"Question:\n{question['question']}\n\n"
+                f"Evidence:\n{question.get('evidence') or ''}\n\n"
+                f"Answer Contract:\n{V2.contract_text(contract)}\n\n"
+                f"Full M-Schema:\n{schema_text}"
+            ),
+        },
+    ]
+    spec_obj, spec_raw, spec_finish, spec_tele = _complete_json(
+        llm, cfg, spec_messages, 12288
+    )
+    telemetry = spec_tele
+    if not spec_obj or not isinstance(spec_obj.get("spec"), dict):
+        return {
+            "index": index,
+            "status": "spec_parse_failed",
+            "finish": spec_finish,
+            "raw": spec_raw[:2000],
+            "base_sql": base_sql,
+            "selected_sql": base_sql,
+            "selected": "v2.4_base",
+        }
+    spec = spec_obj["spec"]
+    probes_out = []
+    for probe in (spec_obj.get("probes") or [])[:4]:
+        sql = str((probe or {}).get("sql") or "").strip()
+        if not sql or not sql.lower().lstrip().startswith(("select", "with")):
+            continue
+        execution = A.v2_execute_sql(sql, db_file, db_id, 12)
+        probes_out.append(
+            {
+                "purpose": str((probe or {}).get("purpose") or "")[:240],
+                "sql": sql,
+                "execution": A._execution_brief(execution, sample_rows=12),
+            }
+        )
+    solve_messages = [
+        {"role": "system", "content": SOLVER_SYSTEM},
+        {
+            "role": "user",
+            "content": (
+                f"Question:\n{question['question']}\n\n"
+                f"Evidence:\n{question.get('evidence') or ''}\n\n"
+                f"Full M-Schema:\n{schema_text}\n\n"
+                f"Semantic specification:\n{json.dumps(spec, ensure_ascii=False, indent=2)}\n\n"
+                f"Probe observations:\n{json.dumps(probes_out, ensure_ascii=False, indent=2)}"
+            ),
+        },
+    ]
+    solve_obj, solve_raw, solve_finish, solve_tele = _complete_json(
+        llm, cfg, solve_messages, 12288
+    )
+    for key, value in solve_tele.items():
+        if isinstance(value, (int, float)):
+            telemetry[key] = telemetry.get(key, 0) + value
+    new_sql = str((solve_obj or {}).get("sql") or "").strip()
+    if not new_sql:
+        return {
+            "index": index,
+            "status": "solver_parse_failed",
+            "spec": spec,
+            "probes": probes_out,
+            "finish": solve_finish,
+            "raw": solve_raw[:2000],
+            "base_sql": base_sql,
+            "selected_sql": base_sql,
+            "selected": "v2.4_base",
+            "telemetry": telemetry,
+        }
+
+    v2_context = {
+        "question": question["question"],
+        "evidence": question.get("evidence") or "",
+        "schema_text": schema_text,
+        "contract": contract,
+        "plan": (base_row.get("v2") or {}).get("plan"),
+    }
+    base_score = R.score_candidate(
+        base_sql, question["question"], contract, v2_context, db_file, db_id, cfg
+    )
+    new_score = R.score_candidate(
+        new_sql, question["question"], contract, v2_context, db_file, db_id, cfg
+    )
+    bonus, bonus_signals = R.differential_bonus(
+        base_sql,
+        new_sql,
+        question["question"],
+        contract,
+        new_score.get("execution") or {},
+    )
+    new_score["score"] += bonus
+    new_score["signals"].extend(bonus_signals)
+    base_hard = {
+        str(x.get("code"))
+        for x in base_score.get("issues") or []
+        if R.ISSUE_PENALTY.get(str(x.get("code")), 0) >= 4
+    }
+    new_hard = {
+        str(x.get("code"))
+        for x in new_score.get("issues") or []
+        if R.ISSUE_PENALTY.get(str(x.get("code")), 0) >= 4
+    }
+    replace = (
+        A.normalize_sql(new_sql) != A.normalize_sql(base_sql)
+        and new_hard.issubset(base_hard)
+        and new_score["score"] > base_score["score"]
+    )
+    return {
+        "index": index,
+        "status": "ok",
+        "spec": spec,
+        "probes": probes_out,
+        "new_sql": new_sql,
+        "new_score": new_score,
+        "base_score": base_score,
+        "replace": replace,
+        "base_sql": base_sql,
+        "selected_sql": new_sql if replace else base_sql,
+        "selected": "spec_agent" if replace else "v2.4_base",
+        "telemetry": telemetry,
+        "secs": round(time.time() - started, 1),
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--questions", type=Path, required=True)
+    parser.add_argument("--base-results", type=Path, required=True)
+    parser.add_argument("--db-root", type=Path, required=True)
+    parser.add_argument("--schema-dir", type=Path, required=True)
+    parser.add_argument("--subset-file", type=Path, required=True)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--workers", type=int, default=10)
+    args = parser.parse_args()
+    key = os.environ.get("DEEPSEEK_API_KEY", "").strip()
+    if not key:
+        raise SystemExit("DEEPSEEK_API_KEY is not set")
+    questions = json.loads(args.questions.read_text(encoding="utf-8"))
+    base = {
+        int(r["index"]): r
+        for r in map(
+            json.loads,
+            args.base_results.read_text(encoding="utf-8").splitlines(),
+        )
+    }
+    wanted = sorted(set(json.loads(args.subset_file.read_text(encoding="utf-8"))))
+    args.out.mkdir(parents=True, exist_ok=True)
+    path = args.out / "results.jsonl"
+    done = set()
+    if path.exists():
+        done = {int(json.loads(x)["index"]) for x in path.read_text().splitlines() if x.strip()}
+    cfg = A.AgentConfig(
+        api_format="deepseek_anthropic",
+        model="deepseek-flash",
+        max_tokens=12288,
+        v2_second_pass=False,
+    )
+    llm = A.DeepSeekLLM(cfg, key)
+    lock = threading.Lock()
+
+    def record(row: dict[str, Any]) -> None:
+        with lock, path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+            print(row["index"], row["status"], row["selected"], flush=True)
+
+    with ThreadPoolExecutor(max_workers=args.workers) as pool:
+        futures = [
+            pool.submit(
+                solve_one,
+                i,
+                questions[i],
+                base[i],
+                args.schema_dir,
+                args.db_root,
+                llm,
+                cfg,
+            )
+            for i in wanted
+            if i not in done
+        ]
+        for future in futures:
+            record(future.result())
+
+
+if __name__ == "__main__":
+    main()

@@ -15,6 +15,7 @@ This repository contains three related versions:
 | `keen_overall_v2_2/` | `v2.2` | Latest experimental agent | Risk-gated semantic contracts, missing-value profiles, zero-cluster sentinel evidence, and optional contrastive second-pass research; **417/500 (83.40%)** on Mini-Dev 500 |
 | `keen_overall_v2_3/` | `v2.3` | Verifiable reranker | Freezes v2.2 answers, generates contrastive candidates, and selects only by deterministic contract/database features without a free-form LLM judge; **419/500 (83.80%)** |
 | `keen_overall_v2_4/` | `v2.4` | Structured semantic reranker | Adds quantifier and temporal/unit candidate templates plus differential semantic features; **423/500 (84.60%)** |
+| `keen_overall_v2_5/` | `v2.5-experiment` | Multi-agent unit study | Separate Semantic Spec Agent and Spec SQL Agent; generates new correct candidates but safe replacement is not yet solved |
 | `reference_v0.4/` | `v0.4-contract` | Frozen research reference | Schema Router, answer contracts, forced hypotheses, execution diagnostics, result clustering, and Opus judging |
 
 `reference_v0.4` is not yet merged into the production `keen_overall` agent.
