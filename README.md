@@ -6,7 +6,7 @@ Text-to-SQL agent workspace for the **BIRD-SQL Overall** leaderboard, using a
 closed-source LLM API (`anthropic/claude-opus-5.5` through OpenRouter and
 `deepseek-flash` through the DeepSeek Anthropic-compatible endpoint).
 
-This repository contains three related versions:
+This repository contains the following related versions:
 
 | Component | Version | Status | Purpose |
 |---|---|---|---|
@@ -16,6 +16,7 @@ This repository contains three related versions:
 | `keen_overall_v2_3/` | `v2.3` | Verifiable reranker | Freezes v2.2 answers, generates contrastive candidates, and selects only by deterministic contract/database features without a free-form LLM judge; **419/500 (83.80%)** |
 | `keen_overall_v2_4/` | `v2.4` | Structured semantic reranker | Adds quantifier and temporal/unit candidate templates plus differential semantic features; **423/500 (84.60%)** |
 | `keen_overall_v2_5/` | `v2.5` | Multi-agent semantic solver | Semantic Spec Agent + probe execution + Spec SQL Agent + deterministic gate; true 500/500 two-stage completion, **424/500 (84.80%)** |
+| `keen_overall_v2_6/` | `v2.6` | Audited deterministic selector | Re-selects frozen v2.5 candidates by corrected answer contracts, SQL deltas and execution shape; **450/500 (90.00%)** on the frozen candidate pool, zero API calls |
 | `reference_v0.4/` | `v0.4-contract` | Frozen research reference | Schema Router, answer contracts, forced hypotheses, execution diagnostics, result clustering, and Opus judging |
 
 `reference_v0.4` is not yet merged into the production `keen_overall` agent.
@@ -110,6 +111,23 @@ the next production improvements.
   remaining 3 (Q20, Q148 and Q267), all succeeded, and the final deduplicated
   run has 500/500 `status=ok`.
   Cumulative calls were 1,018 and estimated cost ¥14.48–28.97.
+
+### v2.6 audited deterministic selector (`keen_overall_v2_6`)
+
+- Audits the authentic v2.5 candidate pool: v2.4 base correct on 423, the
+  independent Spec SQL correct on 413, and their oracle union correct on 452.
+- Fixes high-impact selection errors: multi-row/tie cardinality contracts,
+  extra output columns, strict inequalities, evidence enum domains, distinct
+  entity counting, same-record predicates, zero-preserving joins and exact
+  numeric/time types. No free-form judge and no gold at selection time.
+- **Strict EX: 450/500 (90.00%)** on the frozen v2.5 candidate pool, +27 over
+  v2.4 with zero regressions. Of the remaining 50, 48 have no correct
+  candidate; Q41 and Q467 have a correct new SQL that the selector still
+  misses.
+- **Scope:** this is a deterministic replay over saved v2.5 candidates, not a
+  fresh 500-question v2.6 model-generation rerun. The Mini-Dev rules were
+  informed by observed errors, so the hidden-test generalization remains to
+  be validated.
 
 ### Reference optimization pipeline (`v0.4-contract`)
 

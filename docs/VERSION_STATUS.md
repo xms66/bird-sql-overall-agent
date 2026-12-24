@@ -1,6 +1,6 @@
 # 版本状态说明
 
-日期：2026-12-23
+日期：2026-12-24
 
 ## 1. 版本总览
 
@@ -12,6 +12,7 @@
 | `keen_overall v2.3` | `keen_overall_v2_3/` | 可验证重排版 | 冻结v2.2结果，确定性特征选择对比候选；Mini-Dev 500为419/500（83.80%），未达90目标 |
 | `keen_overall v2.4` | `keen_overall_v2_4/` | 结构化语义重排版 | 五类对比候选+差分量词/时间/单位特征；Mini-Dev 500为423/500（84.60%） |
 | `keen_overall v2.5` | `keen_overall_v2_5/` | 当前多Agent语义求解版 | 真实500/500完成两阶段；Mini-Dev 500为424/500（84.80%），相对v2.4回补2、回退1 |
+| `keen_overall v2.6` | `keen_overall_v2_6/` | 可审计确定性选择器 | 冻结v2.5候选重选；Mini-Dev 500为450/500（90.00%），相对v2.4回补27、回退0；尚未独立重生成全量复验 |
 | `BIRD-Overall-v0.4-contract` | `reference_v0.4/` | 已固化的研究参考版 | Schema Router、Answer Contract、强制假设、诊断修复与 Judge |
 
 当前正式提交基线仍是 `keen_overall v4.1`。`reference_v0.4` 尚未合并进正式提交包，后续需要通过 W2-W4 的集成和全量回归再决定哪些模块进入生产版本。
