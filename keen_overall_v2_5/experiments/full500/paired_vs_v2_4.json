@@ -1,0 +1,28 @@
+{
+  "v2_4_correct": 423,
+  "v2_5_correct": 427,
+  "net_gain": 4,
+  "both_correct": 423,
+  "only_v2_5_correct": [
+    93,
+    182,
+    267,
+    481
+  ],
+  "only_v2_4_correct": [],
+  "both_wrong": 73,
+  "replacements": 13,
+  "replacement_correct": 11,
+  "replacement_to_wrong": [],
+  "replacement_to_correct": [
+    93,
+    182,
+    267,
+    481
+  ],
+  "statuses": {
+    "ok": 477,
+    "spec_parse_failed": 22,
+    "solver_parse_failed": 1
+  }
+}

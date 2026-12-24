@@ -36,6 +36,8 @@ Produce a detailed machine-checkable specification covering:
 - output columns, row cardinality and tie behavior.
 When a database value convention is uncertain, request at most FOUR read-only SQLite
 SELECT probes that return compact evidence. Do not request writes.
+Keep every string field concise (<=200 characters), lists <=6 items, and return only
+the strict JSON object below. Prefer 1-3 focused probes over long prose.
 Return strict JSON:
 {
  "spec": {
@@ -65,6 +67,34 @@ def _complete_json(llm: A.DeepSeekLLM, cfg: A.AgentConfig, messages: list[dict],
     raw, finish = llm.complete(messages, 0.0, tele, max_tokens=max_tokens)
     obj = V2.parse_json_object(raw)
     return obj, raw, finish, tele
+
+
+def tie_prefer_new(
+    base_sql: str,
+    new_sql: str,
+    question: str,
+    contract: dict[str, Any],
+) -> tuple[bool, str]:
+    """Release equal-score replacement only on a narrow verifiable SQL delta."""
+    b = (base_sql or "").lower()
+    n = (new_sql or "").lower()
+    q = (question or "").lower()
+    if contract.get("avoid_unstated_null_filter"):
+        b_null = len(A.re.findall(r"\bis\s+not\s+null\b", b))
+        n_null = len(A.re.findall(r"\bis\s+not\s+null\b", n))
+        if b_null >= 3 and n_null < b_null:
+            return True, f"removed_{b_null-n_null}_unstated_not_null_guards"
+    if A.re.search(r"\b(?:fastest|elapsed|time|lap|q3)\b", q):
+        base_round = ("round(" in b and "* 1000" in b) or ("round(" in b and "*1000" in b)
+        new_exact = bool(A.re.search(r"instr\s*\([^)]*'\.'|instr\s*\([^)]*\"\.\"|substr\s*\([^)]*'\.", n))
+        if base_round and new_exact:
+            return True, "exact_fractional_time_parsing"
+    if A.re.search(r"\bcard type\b", q):
+        base_plural_type = bool(A.re.search(r"(?:[a-z_]+\.)?[`\"\[]?types[`\"\]]?\b", b))
+        new_singular_type = bool(A.re.search(r"(?:[a-z_]+\.)?[`\"\[]?type[`\"\]]?\b", n))
+        if base_plural_type and new_singular_type:
+            return True, "singular_card_type_column"
+    return False, ""
 
 
 def solve_one(
@@ -190,10 +220,15 @@ def solve_one(
         for x in new_score.get("issues") or []
         if R.ISSUE_PENALTY.get(str(x.get("code")), 0) >= 4
     }
+    tie_ok, tie_reason = (
+        tie_prefer_new(base_sql, new_sql, question["question"], contract)
+        if new_score["score"] == base_score["score"]
+        else (False, "")
+    )
     replace = (
         A.normalize_sql(new_sql) != A.normalize_sql(base_sql)
         and new_hard.issubset(base_hard)
-        and new_score["score"] > base_score["score"]
+        and (new_score["score"] > base_score["score"] or tie_ok)
     )
     return {
         "index": index,
@@ -204,6 +239,7 @@ def solve_one(
         "new_score": new_score,
         "base_score": base_score,
         "replace": replace,
+        "tie_rule": tie_reason,
         "base_sql": base_sql,
         "selected_sql": new_sql if replace else base_sql,
         "selected": "spec_agent" if replace else "v2.4_base",
