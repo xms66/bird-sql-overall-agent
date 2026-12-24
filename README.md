@@ -16,7 +16,7 @@ This repository contains the following related versions:
 | `keen_overall_v2_3/` | `v2.3` | Verifiable reranker | Freezes v2.2 answers, generates contrastive candidates, and selects only by deterministic contract/database features without a free-form LLM judge; **419/500 (83.80%)** |
 | `keen_overall_v2_4/` | `v2.4` | Structured semantic reranker | Adds quantifier and temporal/unit candidate templates plus differential semantic features; **423/500 (84.60%)** |
 | `keen_overall_v2_5/` | `v2.5` | Multi-agent semantic solver | Semantic Spec Agent + probe execution + Spec SQL Agent + deterministic gate; true 500/500 two-stage completion, **424/500 (84.80%)** |
-| `keen_overall_v2_6/` | `v2.6` | Audited deterministic selector | Re-selects frozen v2.5 candidates by corrected answer contracts, SQL deltas and execution shape; **450/500 (90.00%)** on the frozen candidate pool, zero API calls |
+| `keen_overall_v2_6/` | `v2.6` | Audited deterministic selector | Re-selects Spec SQL candidates by corrected answer contracts, SQL deltas and execution shape; **435/500 (87.00%)** fresh full run; frozen v2.5 replay was 450/500 and diagnoses candidate-shape overfitting |
 | `reference_v0.4/` | `v0.4-contract` | Frozen research reference | Schema Router, answer contracts, forced hypotheses, execution diagnostics, result clustering, and Opus judging |
 
 `reference_v0.4` is not yet merged into the production `keen_overall` agent.
@@ -120,14 +120,16 @@ the next production improvements.
   extra output columns, strict inequalities, evidence enum domains, distinct
   entity counting, same-record predicates, zero-preserving joins and exact
   numeric/time types. No free-form judge and no gold at selection time.
-- **Strict EX: 450/500 (90.00%)** on the frozen v2.5 candidate pool, +27 over
-  v2.4 with zero regressions. Of the remaining 50, 48 have no correct
-  candidate; Q41 and Q467 have a correct new SQL that the selector still
-  misses.
-- **Scope:** this is a deterministic replay over saved v2.5 candidates, not a
-  fresh 500-question v2.6 model-generation rerun. The Mini-Dev rules were
-  informed by observed errors, so the hidden-test generalization remains to
-  be validated.
+- The frozen v2.5 candidate replay reaches **450/500 (90.00%)**, but an
+  independent fresh full run reaches **435/500 (87.00%)**: 500/500 completed,
+  423 base-correct, 405 new-SQL-correct, 451 candidate-union-correct, and
+  final 435 after 21 recoveries and 9 regressions (+12 over v2.4, +11 over
+  v2.5).
+- The 15-question gap between frozen replay and fresh generation is caused
+  mainly by selector sensitivity to SQL surface form, not coverage: the
+  candidate union changes by only one question. Of 27 frozen replays gains,
+  22 come from single-case rules; removing them gives 428/500 (85.60%). The
+  fresh **87.00%** is the reported score and the 90.00% replay is diagnostic.
 
 ### Reference optimization pipeline (`v0.4-contract`)
 

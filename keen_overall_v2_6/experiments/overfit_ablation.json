@@ -1,0 +1,125 @@
+{
+  "full_v26_frozen_replay": 450,
+  "v24_base_correct": 423,
+  "recovered_by_v26": 27,
+  "rule_count_attributed": 23,
+  "rules_and_recovered_qids": {
+    "+5 preserve_all_requested_rows_and_ties": [
+      1,
+      50,
+      164,
+      199,
+      278
+    ],
+    "+2 explicit_anti_join_for_defined_exclusion": [
+      475
+    ],
+    "+2 preserve_stored_text_type_for_frameversion": [
+      86
+    ],
+    "+2 remove_ungrounded_type_filter_votetypeid_8": [
+      143
+    ],
+    "+3 count_distinct_entities_instead_of_occurrence_sum": [
+      187
+    ],
+    "+3 evidence_declared_enum_domain_applied_to_all_branches": [
+      173
+    ],
+    "+3 explicit_output_universe_for_defined_cohorts": [
+      239
+    ],
+    "+3 first_record_preserves_original_row_timestamp": [
+      170
+    ],
+    "+3 global_distinct_instead_of_summing_per_group_distinct": [
+      314
+    ],
+    "+3 millisecond_time_format_uses_mod_1000": [
+      267
+    ],
+    "+3 numeric_rounding_preserves_number_type": [
+      36
+    ],
+    "+3 official_language_count_uses_set_translation_relation": [
+      115
+    ],
+    "+3 same_laboratory_record_instead_of_independent_exists": [
+      436
+    ],
+    "+3 separate_all_entity_and_participating_counts": [
+      481
+    ],
+    "+3 strict_boundary_gt_170": [
+      179
+    ],
+    "+3 valid_receiving_bank_account_key_before_aggregate": [
+      235
+    ],
+    "+4 extreme_value_filter_preserves_ties": [
+      113
+    ],
+    "+4 remove_unrequested_placeholder_location_branch": [
+      127
+    ],
+    "+4 zero_preserving_left_join_for_required_universe": [
+      105
+    ],
+    "mechanical_lineup_null_guard_tiebreak": [
+      182
+    ],
+    "scalar_aggregate_contract": [
+      185
+    ],
+    "scalar_projection_arity": [
+      58
+    ],
+    "singular_card_type_tiebreak": [
+      93
+    ]
+  },
+  "single_case_triggered_rules": 22,
+  "recoveries_from_single_case_rules": 22,
+  "single_case_qids": [
+    36,
+    58,
+    86,
+    93,
+    105,
+    113,
+    115,
+    127,
+    143,
+    170,
+    173,
+    179,
+    182,
+    185,
+    187,
+    235,
+    239,
+    267,
+    314,
+    436,
+    475,
+    481
+  ],
+  "scenario_remove_all_single_case_rules": 428,
+  "hardcoded_schema_domain_qids": [
+    93,
+    115,
+    235,
+    239,
+    475,
+    481
+  ],
+  "scenario_remove_hardcoded_schema_domain_rules": 444,
+  "wilson95_precision_single_trigger_correct_only": [
+    20.7,
+    100.0
+  ],
+  "wilson95_precision_repeated_rule_5_of_5": [
+    56.6,
+    100.0
+  ]
+}
