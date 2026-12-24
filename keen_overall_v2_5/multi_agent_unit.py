@@ -55,6 +55,11 @@ Return strict JSON:
  "probes": [{"purpose": "...", "sql": "SELECT ..."}]
 }"""
 
+SPEC_COMPACT_SYSTEM = """Return ONLY compact strict JSON, no prose and no markdown.
+Keys: counted_unit, canonical_key, grain, joins, filters_quantifiers, null_policy,
+time_semantics, units, output, risks, probes. Each string <=100 chars, each list <=4 items.
+Probes contains at most ONE read-only SELECT. Do not write the final answer SQL."""
+
 SOLVER_SYSTEM = """You are a SQL specialist solving from a verified semantic specification.
 Use the Question, Evidence, M-Schema, specification and probe observations.
 Follow exact schema names and SQLite semantics. Return strict JSON only:
@@ -63,10 +68,22 @@ Do not invent values contradicted by probe evidence."""
 
 
 def _complete_json(llm: A.DeepSeekLLM, cfg: A.AgentConfig, messages: list[dict], max_tokens: int):
-    tele = A.new_telemetry()
-    raw, finish = llm.complete(messages, 0.0, tele, max_tokens=max_tokens)
-    obj = V2.parse_json_object(raw)
-    return obj, raw, finish, tele
+    total = A.new_telemetry()
+    last_raw, last_finish = "", None
+    budgets = [max_tokens]
+    if max_tokens < 16384:
+        budgets.append(16384)
+    for budget in budgets:
+        call_tele = A.new_telemetry()
+        raw, finish = llm.complete(messages, 0.0, call_tele, max_tokens=budget)
+        for key, value in call_tele.items():
+            if isinstance(value, (int, float)):
+                total[key] = total.get(key, 0) + value
+        obj = V2.parse_json_object(raw)
+        last_raw, last_finish = raw, finish
+        if obj is not None:
+            return obj, raw, finish, total
+    return None, last_raw, last_finish, total
 
 
 def tie_prefer_new(
@@ -131,6 +148,35 @@ def solve_one(
     )
     telemetry = spec_tele
     if not spec_obj or not isinstance(spec_obj.get("spec"), dict):
+        # Truncation fallback: request a flat, very short specification rather
+        # than retrying the verbose schema at an even larger output budget.
+        compact_messages = [
+            {"role": "system", "content": SPEC_COMPACT_SYSTEM},
+            {
+                "role": "user",
+                "content": (
+                    f"Question:\n{question['question']}\n\n"
+                    f"Evidence:\n{question.get('evidence') or ''}\n\n"
+                    f"Relevant schema:\n{V2.relevant_schema(schema_text, '') or schema_text[:20000]}"
+                ),
+            },
+        ]
+        compact_obj, compact_raw, compact_finish, compact_tele = _complete_json(
+            llm, cfg, compact_messages, 16384
+        )
+        for key, value in compact_tele.items():
+            if isinstance(value, (int, float)):
+                telemetry[key] = telemetry.get(key, 0) + value
+        if isinstance(compact_obj, dict):
+            spec_obj = {
+                "spec": compact_obj.get("spec")
+                if isinstance(compact_obj.get("spec"), dict)
+                else compact_obj,
+                "probes": compact_obj.get("probes") or [],
+            }
+            spec_raw = compact_raw
+            spec_finish = compact_finish
+    if not spec_obj or not isinstance(spec_obj.get("spec"), dict):
         return {
             "index": index,
             "status": "spec_parse_failed",
@@ -139,17 +185,22 @@ def solve_one(
             "base_sql": base_sql,
             "selected_sql": base_sql,
             "selected": "v2.4_base",
+            "telemetry": telemetry,
         }
     spec = spec_obj["spec"]
     probes_out = []
     for probe in (spec_obj.get("probes") or [])[:4]:
-        sql = str((probe or {}).get("sql") or "").strip()
+        if isinstance(probe, str):
+            probe = {"purpose": "compact specification probe", "sql": probe}
+        if not isinstance(probe, dict):
+            continue
+        sql = str(probe.get("sql") or "").strip()
         if not sql or not sql.lower().lstrip().startswith(("select", "with")):
             continue
         execution = A.v2_execute_sql(sql, db_file, db_id, 12)
         probes_out.append(
             {
-                "purpose": str((probe or {}).get("purpose") or "")[:240],
+                "purpose": str(probe.get("purpose") or "")[:240],
                 "sql": sql,
                 "execution": A._execution_brief(execution, sample_rows=12),
             }
@@ -274,7 +325,11 @@ def main() -> None:
     path = args.out / "results.jsonl"
     done = set()
     if path.exists():
-        done = {int(json.loads(x)["index"]) for x in path.read_text().splitlines() if x.strip()}
+        done = {
+            int(row["index"])
+            for row in (json.loads(x) for x in path.read_text().splitlines() if x.strip())
+            if row.get("status") == "ok"
+        }
     cfg = A.AgentConfig(
         api_format="deepseek_anthropic",
         model="deepseek-flash",

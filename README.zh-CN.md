@@ -12,7 +12,7 @@ Claude Opus 5.5（v4.1/v0.4）或 DeepSeek Flash（v2.1，Anthropic 兼容直连
 | `keen_overall_v2_2/` | `v2.2` | 最新实验版 Agent | 风险门控语义合同、缺失值画像、零值共现簇证据和可选对比二解研究；Mini-Dev 500 实测 **417/500（83.40%）** |
 | `keen_overall_v2_3/` | `v2.3` | 可验证重排器 | 冻结v2.2首解，生成对比候选，仅按确定性合同/数据库特征改选，不使用自由LLM Judge；Mini-Dev 500 **419/500（83.80%）** |
 | `keen_overall_v2_4/` | `v2.4` | 结构化语义重排器 | 新增量词与时间/单位候选模板及差分语义特征；Mini-Dev 500 **423/500（84.60%）** |
-| `keen_overall_v2_5/` | `v2.5` | 多Agent语义求解版 | Semantic Spec Agent + 探针 + Spec SQL Agent + 确定性门控；Mini-Dev 500 **427/500（85.40%）**，相对v2.4零回退 |
+| `keen_overall_v2_5/` | `v2.5` | 多Agent语义求解版 | Semantic Spec Agent + 探针 + Spec SQL Agent + 确定性门控；真实500/500完成两阶段，**424/500（84.80%）** |
 | `reference_v0.4/` | `v0.4-contract` | 已固化的研究参考版 | Schema Router、Answer Contract、强制语义分叉、诊断修复与 Judge |
 
 `reference_v0.4` 尚未合并进正式提交版 `keen_overall`，目前作为验证和筛选优化模块的参考实现。
@@ -64,9 +64,9 @@ Claude Opus 5.5（v4.1/v0.4）或 DeepSeek Flash（v2.1，Anthropic 兼容直连
 ### 多Agent语义求解版：`keen_overall_v2_5`
 
 - 语义规约Agent完全不看候选SQL，生成机器可检查规约与只读探针；Spec SQL Agent依据规约、探针结果和Schema重新求解；最后仍由确定性评分器决定是否覆盖v2.4
-- **strict EX：427/500（85.40%）**，相对v2.4回补4、回退0、净增4；13次替换中11题最终正确
+- **strict EX：424/500（84.80%）**，真实500/500完成两阶段；相对v2.4回补2、回退1、净增1；14次替换中11题最终正确
 - 50道v2.4错题中，新SQL独立正确18/48，严格门控安全回补4；30道正确题对照零改选、30/30正确
-- 477题完成两阶段，22题规约截断、1题求解失败时回退到v2.4；增量费用约¥18.15–36.30
+- 主批次497题成功，Q20、Q148、Q267共3题规约解析失败；经紧凑规约兜底补跑后全部成功，最终500/500全部`status=ok`；累计1018次调用，估算费用¥14.48–28.97
 
 ### 优化参考版：`reference_v0.4`
 

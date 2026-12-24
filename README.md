@@ -15,7 +15,7 @@ This repository contains three related versions:
 | `keen_overall_v2_2/` | `v2.2` | Latest experimental agent | Risk-gated semantic contracts, missing-value profiles, zero-cluster sentinel evidence, and optional contrastive second-pass research; **417/500 (83.40%)** on Mini-Dev 500 |
 | `keen_overall_v2_3/` | `v2.3` | Verifiable reranker | Freezes v2.2 answers, generates contrastive candidates, and selects only by deterministic contract/database features without a free-form LLM judge; **419/500 (83.80%)** |
 | `keen_overall_v2_4/` | `v2.4` | Structured semantic reranker | Adds quantifier and temporal/unit candidate templates plus differential semantic features; **423/500 (84.60%)** |
-| `keen_overall_v2_5/` | `v2.5` | Multi-agent semantic solver | Semantic Spec Agent + probe execution + Spec SQL Agent + deterministic gate; **427/500 (85.40%)**, zero regressions vs v2.4 |
+| `keen_overall_v2_5/` | `v2.5` | Multi-agent semantic solver | Semantic Spec Agent + probe execution + Spec SQL Agent + deterministic gate; true 500/500 two-stage completion, **424/500 (84.80%)** |
 | `reference_v0.4/` | `v0.4-contract` | Frozen research reference | Schema Router, answer contracts, forced hypotheses, execution diagnostics, result clustering, and Opus judging |
 
 `reference_v0.4` is not yet merged into the production `keen_overall` agent.
@@ -100,14 +100,16 @@ the next production improvements.
   executes its read-only probes, then a Spec SQL Agent solves from the
   specification and observations. The final replacement decision remains
   deterministic; there is no free-form judge.
-- **Strict EX: 427/500 (85.40%)**, +4 over v2.4 with **zero regressions**
-  (423 both correct, 4 recovered, 73 both wrong). Thirteen rows were replaced,
-  of which 11 were correct.
+- **Strict EX: 424/500 (84.80%)** after all 500 questions completed both
+  Agent stages, +1 over v2.4 (422 both correct, 2 recovered, 1 regressed,
+  75 both wrong). Fourteen rows were replaced, of which 11 were correct.
 - On 50 v2.4-wrong questions, the Spec SQL Agent's new SQL was independently
   correct on 18/48 parsed cases; strict gating recovered 4. A 30-question
   v2.4-correct control had no replacements and remained 30/30 correct.
-- 477/500 cases completed both Agent stages; 22 spec truncation failures and
-  1 solver parse failure fell back to v2.4. Incremental cost was ¥18.15–36.30.
+- The initial batch completed 497 cases; compact-spec fallback retried the
+  remaining 3 (Q20, Q148 and Q267), all succeeded, and the final deduplicated
+  run has 500/500 `status=ok`.
+  Cumulative calls were 1,018 and estimated cost ¥14.48–28.97.
 
 ### Reference optimization pipeline (`v0.4-contract`)
 

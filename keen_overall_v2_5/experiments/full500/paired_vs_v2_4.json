@@ -1,28 +1,25 @@
 {
   "v2_4_correct": 423,
-  "v2_5_correct": 427,
-  "net_gain": 4,
-  "both_correct": 423,
+  "v2_5_real_correct": 424,
+  "net_gain": 1,
+  "both_correct": 422,
   "only_v2_5_correct": [
     93,
-    182,
-    267,
-    481
+    182
   ],
-  "only_v2_4_correct": [],
-  "both_wrong": 73,
-  "replacements": 13,
+  "only_v2_4_correct": [
+    286
+  ],
+  "both_wrong": 75,
+  "status_ok": 500,
+  "replacements": 14,
   "replacement_correct": 11,
-  "replacement_to_wrong": [],
+  "replacement_to_wrong": [
+    286
+  ],
   "replacement_to_correct": [
     93,
-    182,
-    267,
-    481
+    182
   ],
-  "statuses": {
-    "ok": 477,
-    "spec_parse_failed": 22,
-    "solver_parse_failed": 1
-  }
+  "telemetry_api_calls": 1018
 }

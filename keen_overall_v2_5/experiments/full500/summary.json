@@ -1,13 +1,44 @@
 {
-  "generated_at": "2026-12-24T05:53:50.680575+00:00",
-  "selection": "fixed-seed taxonomy-stratified DeepSeek+v2 wrong-50",
-  "requested": 50,
-  "completed": 477,
-  "old_v2_correct": 382,
-  "v2_1_correct": 427,
-  "recovered": 427,
-  "recovery_rate_pct": 85.4,
-  "newly_correct_indices": [
+  "generated_at": "2026-12-24T06:23:33.038944+00:00",
+  "dataset": "BIRD Mini-Dev 2026",
+  "run": "v2.5 authentic two-stage full500",
+  "requested": 500,
+  "completed_two_stage": 500,
+  "status_ok": 500,
+  "main_batch": {
+    "rows": 500,
+    "status_ok": 497,
+    "spec_parse_failed": 3,
+    "retry_indices": [
+      20,
+      148,
+      267
+    ],
+    "retry_status_ok": 3,
+    "note": "The 3 failed rows were rerun with compact-spec fallback; final results contain one status=ok row per question."
+  },
+  "strict_ex": {
+    "correct": 424,
+    "total": 500,
+    "accuracy_pct": 84.8
+  },
+  "paired_vs_v2_4": {
+    "v2_4_correct": 423,
+    "v2_5_correct": 424,
+    "both_correct": 422,
+    "only_v2_5_correct": [
+      93,
+      182
+    ],
+    "only_v2_4_correct": [
+      286
+    ],
+    "both_wrong": 75,
+    "replacements": 14,
+    "replacement_correct": 11,
+    "net_gain": 1
+  },
+  "v2_5_correct_indices": [
     3,
     4,
     5,
@@ -227,7 +258,6 @@
     264,
     265,
     266,
-    267,
     268,
     269,
     270,
@@ -244,7 +274,6 @@
     282,
     284,
     285,
-    286,
     287,
     288,
     289,
@@ -417,7 +446,6 @@
     478,
     479,
     480,
-    481,
     482,
     483,
     484,
@@ -436,36 +464,24 @@
     498,
     499
   ],
-  "recovered_by_old_category": {
-    "correct": 357,
+  "v2_5_correct_by_v2_4_taxonomy": {
+    "correct": 354,
     "schema_or_join": 12,
     "aggregation_or_grain": 27,
     "output_contract_or_format": 19,
     "gold_or_question_ambiguity": 12
   },
-  "plan_failures_in_selection": 68,
-  "plan_retry_attempt_rows": 0,
-  "plan_retry_success_rows": 0,
-  "plan_recovered_rows": 0,
-  "inloop_triggered_rows": 0,
-  "inloop_attempts": 0,
-  "inloop_issue_codes": {},
   "tokens": {
-    "api_calls": 956,
-    "cache_miss_input": 6099056,
-    "cache_hit_input": 1263992,
+    "api_calls": 1018,
+    "cache_miss_input": 917801,
+    "cache_hit_input": 6997468,
     "cache_write_input": 0,
-    "output": 3006348,
-    "estimated_cny_peak": 36.2995,
-    "estimated_cny_offpeak": 18.1497,
+    "output": 3356224,
+    "estimated_cny_peak": 28.9653,
+    "estimated_cny_offpeak": 14.4826,
     "estimated_cny_range": [
-      18.1497,
-      36.2995
+      14.4826,
+      28.9653
     ]
-  },
-  "gate": {
-    "min_recovered": 5,
-    "min_completed": 48,
-    "passed": true
   }
 }
