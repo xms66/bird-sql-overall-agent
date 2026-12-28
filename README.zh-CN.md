@@ -14,7 +14,7 @@ Claude Opus 5.5（v4.1/v0.4）或 DeepSeek Flash（v2.1，Anthropic 兼容直连
 | `keen_overall_v2_4/` | `v2.4` | 结构化语义重排器 | 新增量词与时间/单位候选模板及差分语义特征；Mini-Dev 500 **423/500（84.60%）** |
 | `keen_overall_v2_5/` | `v2.5` | 多Agent语义求解版 | Semantic Spec Agent + 探针 + Spec SQL Agent + 确定性门控；真实500/500完成两阶段，**424/500（84.80%）** |
 | `keen_overall_v2_6/` | `v2.6` | 可审计确定性选择器 | 修正答案合同、SQL差分与执行形状；独立新鲜全量 **435/500（87.00%）**，冻结v2.5候选重放450/500用于诊断过拟合 |
-| `keen_overall_v2_7/` | `v2.7` | 合同修复确定性选择器 | 保持两阶段DeepSeek预算，修正多行优先级、schema输出类型、精度、枚举域和连接/集合语义；新鲜候选池 **450/500（90.00%）** |
+| `keen_overall_v2_7/` | `v2.7` | 合同修复确定性选择器 | MiniDev新鲜候选 **450/500（90.00%）**；canonical公开BIRD dev1534仅 **961/1534（62.65%）**，存在明显分布落差 |
 | `reference_v0.4/` | `v0.4-contract` | 已固化的研究参考版 | Schema Router、Answer Contract、强制语义分叉、诊断修复与 Judge |
 
 `reference_v0.4` 尚未合并进正式提交版 `keen_overall`，目前作为验证和筛选优化模块的参考实现。
@@ -83,6 +83,7 @@ Claude Opus 5.5（v4.1/v0.4）或 DeepSeek Flash（v2.1，Anthropic 兼容直连
 - 系统修复多行输出合同优先级、TEXT/数值schema类型、零值LEFT JOIN聚合、同记录谓词连接方向、按需舍入、Evidence枚举允许集、标准反连接，并移除脆弱的列名子串计数奖励。
 - 独立新鲜v2.7全量先得到442分，候选并集正确456；对同一批新鲜候选做最终确定性选择后达到 **450/500（90.00%）**，较v2.6新鲜435净增15、相对初版选择零回退。
 - 新鲜全量成本1023次调用、估算¥14.65–29.31；最终选择零新增API。失败的同模型多数票/三裁判因对照误改被否决。Mini-Dev仍参与开发迭代，隐藏test泛化不能保证。
+- 完整公开dev1534端到端实测：**961/1534（62.65%）**；base 958、新SQL966、并集1027。MiniDev 90%不能外推到完整dev。DeepSeek官方训练披露未声明排除公开BIRD，无法证明预训练未见过；核验与结果在`keen_overall_v2_7/experiments/dev1534_full/`。
 
 ### 优化参考版：`reference_v0.4`
 

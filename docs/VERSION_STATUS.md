@@ -13,7 +13,7 @@
 | `keen_overall v2.4` | `keen_overall_v2_4/` | 结构化语义重排版 | 五类对比候选+差分量词/时间/单位特征；Mini-Dev 500为423/500（84.60%） |
 | `keen_overall v2.5` | `keen_overall_v2_5/` | 当前多Agent语义求解版 | 真实500/500完成两阶段；Mini-Dev 500为424/500（84.80%），相对v2.4回补2、回退1 |
 | `keen_overall v2.6` | `keen_overall_v2_6/` | 可审计确定性选择器 | 独立新鲜全量435/500（87.00%），较v2.5净增11；冻结候选重放450/500仅用于过拟合诊断，不得作为正式预期 |
-| `keen_overall v2.7` | `keen_overall_v2_7/` | 合同修复确定性选择器 | 新鲜v2.7候选池最终选择450/500（90.00%）；较v2.6新鲜435净增15、较v2.4净增27；隐藏test泛化仍需留出验证 |
+| `keen_overall v2.7` | `keen_overall_v2_7/` | 合同修复确定性选择器 | MiniDev新鲜候选450/500（90.00%）；完整公开dev1534为961/1534（62.65%），显著分布落差；隐藏test泛化未知 |
 | `BIRD-Overall-v0.4-contract` | `reference_v0.4/` | 已固化的研究参考版 | Schema Router、Answer Contract、强制假设、诊断修复与 Judge |
 
 当前正式提交基线仍是 `keen_overall v4.1`。`reference_v0.4` 尚未合并进正式提交包，后续需要通过 W2-W4 的集成和全量回归再决定哪些模块进入生产版本。

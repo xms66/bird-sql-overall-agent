@@ -17,7 +17,7 @@ This repository contains the following related versions:
 | `keen_overall_v2_4/` | `v2.4` | Structured semantic reranker | Adds quantifier and temporal/unit candidate templates plus differential semantic features; **423/500 (84.60%)** |
 | `keen_overall_v2_5/` | `v2.5` | Multi-agent semantic solver | Semantic Spec Agent + probe execution + Spec SQL Agent + deterministic gate; true 500/500 two-stage completion, **424/500 (84.80%)** |
 | `keen_overall_v2_6/` | `v2.6` | Audited deterministic selector | Re-selects Spec SQL candidates by corrected answer contracts, SQL deltas and execution shape; **435/500 (87.00%)** fresh full run; frozen v2.5 replay was 450/500 and diagnoses candidate-shape overfitting |
-| `keen_overall_v2_7/` | `v2.7` | Contract-repaired deterministic selector | Same two-stage DeepSeek budget; fixes multi-row precedence, schema output types, precision, evidence domains and join/set semantics; **450/500 (90.00%)** on the independent fresh candidate pool |
+| `keen_overall_v2_7/` | `v2.7` | Contract-repaired deterministic selector | **450/500 (90.00%)** on Mini-Dev SQLite fresh candidates; **961/1534 (62.65%)** on canonical public BIRD dev1534; large distribution gap remains |
 | `reference_v0.4/` | `v0.4-contract` | Frozen research reference | Schema Router, answer contracts, forced hypotheses, execution diagnostics, result clustering, and Opus judging |
 
 `reference_v0.4` is not yet merged into the production `keen_overall` agent.
@@ -151,6 +151,11 @@ the next production improvements.
   rejected because they caused 4–11 regressions on a 65-question correct
   control. Mini-Dev remains development data; hidden-test generalization is
   not guaranteed.
+- Canonical public dev1534 end-to-end evaluation: **961/1534 (62.65%)**;
+  base 958, new SQL 966, union 1027. This large drop from Mini-Dev shows the
+  90% score does not transfer to the full dev distribution. Public-dev
+  pretraining exposure cannot be ruled out; audit and results are under
+  `keen_overall_v2_7/experiments/dev1534_full/`.
 
 ### Reference optimization pipeline (`v0.4-contract`)
 

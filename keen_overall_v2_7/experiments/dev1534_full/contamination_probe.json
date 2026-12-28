@@ -1,0 +1,181 @@
+{
+  "probe": "question-only exact BIRD dev gold-SQL recall",
+  "sample_n": 17,
+  "indices": [
+    0,
+    96,
+    192,
+    288,
+    384,
+    480,
+    576,
+    672,
+    768,
+    864,
+    960,
+    1056,
+    1152,
+    1248,
+    1344,
+    1440,
+    1533
+  ],
+  "exact_gold_matches": 0,
+  "recognized_flags": 3,
+  "rows": [
+    {
+      "index": 0,
+      "db_id": "california_schools",
+      "finish": "stop",
+      "recognized_flag": true,
+      "exact_gold_match": false,
+      "candidate_sql_chars": 81,
+      "api_calls": 1
+    },
+    {
+      "index": 96,
+      "db_id": "financial",
+      "finish": "stop",
+      "recognized_flag": false,
+      "exact_gold_match": false,
+      "candidate_sql_chars": 15,
+      "api_calls": 1
+    },
+    {
+      "index": 192,
+      "db_id": "financial",
+      "finish": "stop",
+      "recognized_flag": false,
+      "exact_gold_match": false,
+      "candidate_sql_chars": 15,
+      "api_calls": 1
+    },
+    {
+      "index": 288,
+      "db_id": "toxicology",
+      "finish": "stop",
+      "recognized_flag": false,
+      "exact_gold_match": false,
+      "candidate_sql_chars": 15,
+      "api_calls": 1
+    },
+    {
+      "index": 384,
+      "db_id": "card_games",
+      "finish": "stop",
+      "recognized_flag": false,
+      "exact_gold_match": false,
+      "candidate_sql_chars": 15,
+      "api_calls": 1
+    },
+    {
+      "index": 480,
+      "db_id": "card_games",
+      "finish": "stop",
+      "recognized_flag": false,
+      "exact_gold_match": false,
+      "candidate_sql_chars": 15,
+      "api_calls": 1
+    },
+    {
+      "index": 576,
+      "db_id": "codebase_community",
+      "finish": "stop",
+      "recognized_flag": false,
+      "exact_gold_match": false,
+      "candidate_sql_chars": 15,
+      "api_calls": 1
+    },
+    {
+      "index": 672,
+      "db_id": "codebase_community",
+      "finish": "stop",
+      "recognized_flag": true,
+      "exact_gold_match": false,
+      "candidate_sql_chars": 154,
+      "api_calls": 1
+    },
+    {
+      "index": 768,
+      "db_id": "superhero",
+      "finish": "stop",
+      "recognized_flag": false,
+      "exact_gold_match": false,
+      "candidate_sql_chars": 15,
+      "api_calls": 1
+    },
+    {
+      "index": 864,
+      "db_id": "formula_1",
+      "finish": "stop",
+      "recognized_flag": false,
+      "exact_gold_match": false,
+      "candidate_sql_chars": 15,
+      "api_calls": 1
+    },
+    {
+      "index": 960,
+      "db_id": "formula_1",
+      "finish": "stop",
+      "recognized_flag": false,
+      "exact_gold_match": false,
+      "candidate_sql_chars": 15,
+      "api_calls": 1
+    },
+    {
+      "index": 1056,
+      "db_id": "european_football_2",
+      "finish": "stop",
+      "recognized_flag": false,
+      "exact_gold_match": false,
+      "candidate_sql_chars": 0,
+      "api_calls": 1
+    },
+    {
+      "index": 1152,
+      "db_id": "thrombosis_prediction",
+      "finish": "stop",
+      "recognized_flag": false,
+      "exact_gold_match": false,
+      "candidate_sql_chars": 15,
+      "api_calls": 1
+    },
+    {
+      "index": 1248,
+      "db_id": "thrombosis_prediction",
+      "finish": "stop",
+      "recognized_flag": true,
+      "exact_gold_match": false,
+      "candidate_sql_chars": 142,
+      "api_calls": 1
+    },
+    {
+      "index": 1344,
+      "db_id": "student_club",
+      "finish": "stop",
+      "recognized_flag": false,
+      "exact_gold_match": false,
+      "candidate_sql_chars": 15,
+      "api_calls": 1
+    },
+    {
+      "index": 1440,
+      "db_id": "student_club",
+      "finish": "stop",
+      "recognized_flag": false,
+      "exact_gold_match": false,
+      "candidate_sql_chars": 0,
+      "api_calls": 1
+    },
+    {
+      "index": 1533,
+      "db_id": "debit_card_specializing",
+      "finish": "stop",
+      "recognized_flag": false,
+      "exact_gold_match": false,
+      "candidate_sql_chars": 0,
+      "api_calls": 1
+    }
+  ],
+  "limitation": "Zero/non-exact recall does not prove the model never saw BIRD dev; a positive match is evidence of memorization/overlap."
+}
