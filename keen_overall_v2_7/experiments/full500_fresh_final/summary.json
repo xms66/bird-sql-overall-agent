@@ -1,0 +1,26 @@
+{
+  "total": 500,
+  "prior_correct": 442,
+  "selected_correct": 450,
+  "net_vs_prior": 8,
+  "recovered": [
+    8,
+    170,
+    175,
+    219,
+    271,
+    283,
+    475,
+    491
+  ],
+  "regressed": [],
+  "consensus_confirmed_or_overridden": 500,
+  "override_count": 0,
+  "fallback_count": 0,
+  "selected_sources": {
+    "v2.7_selector_base": 449,
+    "v2.7_selector_spec": 51
+  },
+  "candidate_pool_oracle": 0,
+  "average_correct_candidates_among_recovered": 0.0
+}

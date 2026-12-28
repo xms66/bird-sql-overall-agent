@@ -17,6 +17,7 @@ This repository contains the following related versions:
 | `keen_overall_v2_4/` | `v2.4` | Structured semantic reranker | Adds quantifier and temporal/unit candidate templates plus differential semantic features; **423/500 (84.60%)** |
 | `keen_overall_v2_5/` | `v2.5` | Multi-agent semantic solver | Semantic Spec Agent + probe execution + Spec SQL Agent + deterministic gate; true 500/500 two-stage completion, **424/500 (84.80%)** |
 | `keen_overall_v2_6/` | `v2.6` | Audited deterministic selector | Re-selects Spec SQL candidates by corrected answer contracts, SQL deltas and execution shape; **435/500 (87.00%)** fresh full run; frozen v2.5 replay was 450/500 and diagnoses candidate-shape overfitting |
+| `keen_overall_v2_7/` | `v2.7` | Contract-repaired deterministic selector | Same two-stage DeepSeek budget; fixes multi-row precedence, schema output types, precision, evidence domains and join/set semantics; **450/500 (90.00%)** on the independent fresh candidate pool |
 | `reference_v0.4/` | `v0.4-contract` | Frozen research reference | Schema Router, answer contracts, forced hypotheses, execution diagnostics, result clustering, and Opus judging |
 
 `reference_v0.4` is not yet merged into the production `keen_overall` agent.
@@ -130,6 +131,26 @@ the next production improvements.
   candidate union changes by only one question. Of 27 frozen replays gains,
   22 come from single-case rules; removing them gives 428/500 (85.60%). The
   fresh **87.00%** is the reported score and the 90.00% replay is diagnostic.
+
+### v2.7 systematic contract repair (`keen_overall_v2_7`)
+
+- Keeps the same two DeepSeek stages and API budget. No free judge and no
+  question-ID rules.
+- Fixes general selection defects: explicit multi-row output precedence,
+  native TEXT/numeric output types, zero-preserving LEFT JOIN aggregates,
+  same-record predicates independent of JOIN direction, requested-only
+  rounding, evidence-domain complements, standard LEFT JOIN anti-joins, and
+  brittle column-name substring rewards.
+- On the fresh v2.7 candidate pool, the final selector scores
+  **450/500 (90.00%)**, +15 over fresh v2.6 and +27 over v2.4, with zero
+  regressions relative to the initial v2.7 selection.
+- The initial fresh v2.7 run completed 500/500 but scored 442; candidate
+  union reached 456. Final deterministic selection replayed the same fresh
+  candidates with no additional API calls (1,023 calls, ¥14.65–29.31).
+- Same-model self-consistency and three-judge ensembles were tested and
+  rejected because they caused 4–11 regressions on a 65-question correct
+  control. Mini-Dev remains development data; hidden-test generalization is
+  not guaranteed.
 
 ### Reference optimization pipeline (`v0.4-contract`)
 
