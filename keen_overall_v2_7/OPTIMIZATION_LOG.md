@@ -112,3 +112,11 @@
 - 反作用：Q741因按hero_id分组提前确认，未保留按superhero_name合并同名实体的正确分支；Q1080把“实体去重”示例误套到应计快照行数的题。单侧few-shot会放大标注先验。
 - 成功调用仍227次，输出16.82万token；输入总量因长few-shot前缀重复携带增加约11.8%。网络瞬态故障影响耗时，不宜据此评估few-shot速度。
 - 结论：few-shot对最小输出列有效，但双向语义约定需要成对正反例，不能盲加同向示例；总数未提升，不进入生产。详见`experiments/FEWSHOT_GUIDED_BOTHWRONG30.md`。
+
+## v2.7.1 Answer-First实验（2026-12-29）
+
+- 新增`answer_first_v271.py`：消费冻结v2.7 spec/probes→Answer Agent确定目标答案（可提升已执行查询或显式给rows）→Realizer写SQL精确复现→不一致只修SQL。
+- 同30双错题：目标答案本身仅**1/30**严格正确（executed_query17题中1题，explicit_answer13题中0题）；SQL复现目标达29/30；候选池/最终SQL1/30，唯一命中Q807。
+- 说明：一旦目标答案明确，SQL翻译基本不是瓶颈；主要错误来自上游题意/标注口径的单目标过早收敛。把v2.7诊断probe提升为最终答案也不可靠。
+- 成本低：104次调用，输出11.4万token，中位7.0秒；但正确性远低于forge_v3候选池10/30。
+- 结论：单目标Answer-First不适合替代v2.7；可保留Realizer/答案-SQL一致性门控，与多候选路线结合为“多答案假设→各自Realize→独立选择”。详见`experiments/ANSWER_FIRST_V271_BOTHWRONG30.md`。

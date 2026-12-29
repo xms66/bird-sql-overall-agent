@@ -76,6 +76,10 @@ v2.7保持与v2.6相同的两阶段DeepSeek流程和API预算：Semantic Spec Ag
 
 `fewshot_examples.py`从独立BIRD train库沉淀5类v2.7经验：Evidence字段绑定、实体去重、百分比分母、全名分开输出、极值最小投影；通过`guided_dynamic_agent.py --fewshot`注入。同30题候选池/最终仍5/30，Q983/Q1020因输出合同提示由错变对，但Q741/Q1080因单侧先验回退；首版正确4→5，修订新增正确1→0，输入token增加约11.8%。few-shot能教最小投影，但容易把DISTINCT/分组示例当模板，需要成对正反例而非继续堆同向例子。详见[experiments/FEWSHOT_GUIDED_BOTHWRONG30.md](experiments/FEWSHOT_GUIDED_BOTHWRONG30.md)。
 
+## v2.7.1 Answer-First实验
+
+`answer_first_v271.py`尝试先由Answer Agent确定目标答案，再由Realizer生成SQL精确复现。同30双错题目标答案本身仅1/30正确，SQL复现目标29/30，最终/候选池1/30。它证明“答案已定→写SQL”基本不是瓶颈，单目标提前收敛反而锁死上游语义错误；保留Realizer作为答案复现/验证器，不适合作为生产替代。详见[experiments/ANSWER_FIRST_V271_BOTHWRONG30.md](experiments/ANSWER_FIRST_V271_BOTHWRONG30.md)。
+
 ## 入口
 
 - 生产生成：`python -m keen_overall_v2_7.multi_agent_unit ...`
@@ -88,3 +92,5 @@ v2.7保持与v2.6相同的两阶段DeepSeek流程和API预算：Semantic Spec Ag
 - 极简动态Agent评测：`python -m keen_overall_v2_7.evaluate_simple_dynamic ...`
 - 受约束极简单Agent：`python -m keen_overall_v2_7.guided_dynamic_agent ...`
 - 受约束极简单Agent+few-shot：`python -m keen_overall_v2_7.guided_dynamic_agent --fewshot ...`
+- Answer-First实验：`python -m keen_overall_v2_7.answer_first_v271 ...`
+- Answer-First评测：`python -m keen_overall_v2_7.evaluate_answer_first_v271 ...`
