@@ -1,0 +1,28 @@
+{
+  "total": 50,
+  "prior_correct": 0,
+  "selected_correct": 11,
+  "net_vs_prior": 11,
+  "recovered": [
+    295,
+    729,
+    736,
+    827,
+    1003,
+    1145,
+    1174,
+    1383,
+    1442,
+    1527,
+    1533
+  ],
+  "regressed": [],
+  "consensus_confirmed_or_overridden": 0,
+  "override_count": 0,
+  "fallback_count": 0,
+  "selected_sources": {
+    "forge_v2_clean_candidate": 50
+  },
+  "candidate_pool_oracle": 0,
+  "average_correct_candidates_among_recovered": 0.0
+}

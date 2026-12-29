@@ -52,8 +52,13 @@ v2.7保持与v2.6相同的两阶段DeepSeek流程和API预算：Semantic Spec Ag
 
 新增独立`execution_repair.py`：对已判错SQL展示真实执行结果，要求DeepSeek high reasoning定位缺陷、申请最多2条只读探针并修复。固定抽样的dev1534错题100中，原v2.7为0/100；84题完成修复后恢复22题（总恢复22%，完成样本26.2%），16题因DeepSeek余额/并发限流未完成。尚无正确题对照，暂不并入默认分数；详见[experiments/DEV1534_WRONG100_REPAIR.md](experiments/DEV1534_WRONG100_REPAIR.md)。
 
+## 候选生成闭环forge_v2小测
+
+新增独立`candidate_forge.py`：对失败题进行数据库探针探索、竞争解释裁决、结构化规约锁定、不看原失败SQL的干净求解，以及真实执行结果审计和必要修复。固定抽取50道dev1534错题（排除上一轮100题），原v2.7为0/50；新闭环50题全部完成且SQL可执行，严格EX恢复11/50（22.0%）。共254次API调用，单题中位89.2秒。执行审计50次均判`keep`；39道未恢复中相当部分为金标/Evidence口径冲突或输出形态歧义。该模块尚未并入v2.7默认路径，缺少正确题对照，不改变完整dev961/1534的当前成绩；详见[experiments/DEV1534_WRONG50_FORGE_V2.md](experiments/DEV1534_WRONG50_FORGE_V2.md)。
+
 ## 入口
 
 - 生产生成：`python -m keen_overall_v2_7.multi_agent_unit ...`
 - 确定性重选：`python -m keen_overall_v2_7.replay_selector ...`
 - 金标评测：`python -m keen_overall_v2_7.evaluate_v27 ...`
+- 失败题候选闭环：`python -m keen_overall_v2_7.candidate_forge ...`
