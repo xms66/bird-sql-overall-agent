@@ -80,6 +80,10 @@ v2.7保持与v2.6相同的两阶段DeepSeek流程和API预算：Semantic Spec Ag
 
 `answer_first_v271.py`尝试先由Answer Agent确定目标答案，再由Realizer生成SQL精确复现。同30双错题目标答案本身仅1/30正确，SQL复现目标29/30，最终/候选池1/30。它证明“答案已定→写SQL”基本不是瓶颈，单目标提前收敛反而锁死上游语义错误；保留Realizer作为答案复现/验证器，不适合作为生产替代。详见[experiments/ANSWER_FIRST_V271_BOTHWRONG30.md](experiments/ANSWER_FIRST_V271_BOTHWRONG30.md)。
 
+## v2.7.2 Answer Contract First
+
+`answer_contract_v272.py`在2.7.1之前增加Answer Contract Resolver，只确定最终答案列/存储表示/标量或行集/粒度/公式绑定，再让Answer Agent求值。同30题目标答案正确1→3/30，新增修复Q63（first/last分开+school/city）与Q1375（first_name/last_name分开），Q807保持；executed_query目标24题，显式口算降至6题且仍全错。SQL复现目标29/30；下一步2.7.3聚焦“Give/Indicate/State X只交付X”的交付物作用域，并需在独立样本验证。详见[experiments/ANSWER_CONTRACT_V272_BOTHWRONG30.md](experiments/ANSWER_CONTRACT_V272_BOTHWRONG30.md)。
+
 ## 入口
 
 - 生产生成：`python -m keen_overall_v2_7.multi_agent_unit ...`
@@ -94,3 +98,4 @@ v2.7保持与v2.6相同的两阶段DeepSeek流程和API预算：Semantic Spec Ag
 - 受约束极简单Agent+few-shot：`python -m keen_overall_v2_7.guided_dynamic_agent --fewshot ...`
 - Answer-First实验：`python -m keen_overall_v2_7.answer_first_v271 ...`
 - Answer-First评测：`python -m keen_overall_v2_7.evaluate_answer_first_v271 ...`
+- v2.7.2 Answer Contract First：`python -m keen_overall_v2_7.answer_contract_v272 ...`

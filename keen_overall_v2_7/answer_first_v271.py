@@ -98,6 +98,44 @@ target exactly. Do not alter the target. Return strict JSON only:
 ."""
 
 
+ANSWER_CONTRACT_SYSTEM = """You are an Answer Contract Resolver for BIRD-style SQLite questions.
+Your job is NOT to compute values or write SQL. Before an answer table is formed,
+determine the exact FORM that the final answer must have, grounded in Question,
+Evidence and schema, with frozen v2.7 observations as context only.
+
+Resolve these points:
+1. Requested output items only. Do not add diagnostic, ranking, count, ID, name or
+   helper columns that Question/Evidence did not request.
+2. If Evidence decomposes a phrase into stored fields (for example "full name =
+   first_name, last_name" or "first, middle, last"), use separate stored columns
+   in the stated order. Do not replace them by a concatenated display string.
+3. Preserve raw stored representations when that is what the question/Evidence
+   asks for: codes, abbreviations, numeric IDs, raw categorical values, dates.
+   Do not humanize a code into prose or add a decoded label column unless asked.
+4. Cardinality/row grain: scalar aggregate vs one row vs all qualifying rows;
+   one row per entity vs one row per observation; whether ties/all requested
+   items must be included. State uncertainty when wording is genuinely ambiguous,
+   but choose the most literal evidence-grounded contract.
+5. Record every explicit Evidence binding/formula and the derivation steps needed
+   to compute the answer values. These are instructions for the Answer Agent.
+
+Return strict JSON only:
+{
+  "requested_outputs": [
+    {"item":"requested phrase", "columns":["separate output column"], "grounding":"Question/Evidence basis"}
+  ],
+  "target_columns": ["ordered list of output columns; length equals expected column count"],
+  "target_shape": "scalar|one_row_multi_column|rowset",
+  "row_grain": "what one output row represents",
+  "distinct_policy": "...",
+  "tie_and_limit_policy": "...",
+  "stored_value_policy": "...",
+  "evidence_bindings_and_formulas": ["explicit mapping/formula"],
+  "derivation_plan": ["steps to compute the final answer"],
+  "uncertainties": ["unresolved convention if any"]
+}"""
+
+
 def execute_full(
     sql: str,
     db_file: Path,
@@ -207,6 +245,11 @@ def main() -> None:
     parser.add_argument("--max-answer-turns", type=int, default=6)
     parser.add_argument("--max-new-queries", type=int, default=4)
     parser.add_argument("--max-repairs", type=int, default=2)
+    parser.add_argument(
+        "--answer-contract-v272",
+        action="store_true",
+        help="first resolve exact answer columns/representation/formulas (v2.7.2 branch)",
+    )
     args = parser.parse_args()
     key = os.environ.get("DEEPSEEK_API_KEY", "").strip()
     if not key:
@@ -287,6 +330,7 @@ def main() -> None:
         realizer_attempts: list[dict[str, Any]] = []
         candidates: list[dict[str, Any]] = []
         answer_target: dict[str, Any] | None = None
+        answer_contract: dict[str, Any] | None = None
         error = ""
         selected_sql = old_sql
         selected_candidate_id = ""
@@ -307,6 +351,36 @@ def main() -> None:
                 f"Already executed v2.7 probes (real observations; ids P1..):\n"
                 f"{json.dumps(prior_probes, ensure_ascii=False, indent=2)}"
             )
+
+            # v2.7.2 branch: resolve exact answer columns/representation first.
+            if args.answer_contract_v272:
+                t0 = time.time()
+                contract_messages = [
+                    {"role": "system", "content": ANSWER_CONTRACT_SYSTEM},
+                    {
+                        "role": "user",
+                        "content": (
+                            f"Question:\n{q['question']}\n\nEvidence:\n{q.get('evidence') or ''}\n\n"
+                            f"Full M-Schema:\n{schema}\n\n"
+                            f"Frozen v2.7 semantic spec (context, may contain earlier assumptions):\n"
+                            f"{json.dumps(prior_spec, ensure_ascii=False, indent=2)}\n\n"
+                            f"Executed v2.7 probes (context only):\n{json.dumps(prior_probes, ensure_ascii=False, indent=2)}"
+                        ),
+                    },
+                ]
+                cobj, craw, ctele = complete_with_retry(contract_messages)
+                add_stage_tele("answer_contract_v272", ctele, time.time() - t0)
+                if cobj is None:
+                    warnings.append("answer_contract_parse_failed_used_no_contract")
+                else:
+                    answer_contract = cobj
+                    base_user += (
+                        "\n\nRESOLVED ANSWER CONTRACT (v2.7.2, MUST OBEY EXACTLY):\n"
+                        + json.dumps(answer_contract, ensure_ascii=False, indent=2)
+                        + "\nWhen promoting source_query_id, its full result must match the contract columns/representation. "
+                        "If it returns extra/concatenated/diagnostic columns, issue another query that returns exactly the contracted target columns. "
+                        "When stating rows explicitly, provide exactly the contracted columns."
+                    )
             messages: list[dict[str, str]] = [
                 {"role": "system", "content": ANSWER_SOLVER_SYSTEM},
                 {"role": "user", "content": base_user},
@@ -514,7 +588,12 @@ def main() -> None:
             "selected_candidate_id": selected_candidate_id,
             "selected": "answer_first_failed_kept_old" if error else "answer_first_v271_candidate",
             "answer_first": {
-                "version": "v2.7.1_answer_first",
+                "version": (
+                    "v2.7.2_answer_contract_first"
+                    if args.answer_contract_v272
+                    else "v2.7.1_answer_first"
+                ),
+                "answer_contract": answer_contract,
                 "prior_spec": prior_spec,
                 "prior_probes_used": len(prior_probes),
                 "answer_turns": answer_turns,

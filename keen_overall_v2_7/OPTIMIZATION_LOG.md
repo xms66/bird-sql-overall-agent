@@ -120,3 +120,11 @@
 - 说明：一旦目标答案明确，SQL翻译基本不是瓶颈；主要错误来自上游题意/标注口径的单目标过早收敛。把v2.7诊断probe提升为最终答案也不可靠。
 - 成本低：104次调用，输出11.4万token，中位7.0秒；但正确性远低于forge_v3候选池10/30。
 - 结论：单目标Answer-First不适合替代v2.7；可保留Realizer/答案-SQL一致性门控，与多候选路线结合为“多答案假设→各自Realize→独立选择”。详见`experiments/ANSWER_FIRST_V271_BOTHWRONG30.md`。
+
+## v2.7.2 Answer Contract First（2026-12-29）
+
+- 2.7.1逐题诊断：29/30 SQL复现目标，但10/30目标错在列数/表示。新增Answer Contract Resolver，在算答案前确定请求输出列、Evidence存储字段拆分、标量/行集、粒度/去重/并列和公式绑定。
+- 同30题目标答案正确**1→3/30**，最终SQL/候选池同步3/30；新增修复Q63（管理员first/last分开+school/city）、Q1375（成员first_name/last_name分开），Q807保持正确。
+- Answer Agent更多使用执行查询构造目标：executed_query17→24题（正确1→3），explicit_answer13→6题（仍0正确）；SQL复现目标29/30。
+- 局限：契约仍会把前置Which实体名加入输出（Q1020多name、Q983多constructor name）；Q1457契约列正确但公式/查询逻辑错、目标为空；其余大量为标注口径冲突。
+- 成本：126次调用，输出9.95万token，中位12.47秒。当前30题已反复使用，下一版2.7.3应验证交付物作用域并改用独立样本，避免过拟合。详见`experiments/ANSWER_CONTRACT_V272_BOTHWRONG30.md`。
