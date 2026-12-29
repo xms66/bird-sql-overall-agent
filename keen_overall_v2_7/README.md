@@ -2,6 +2,8 @@
 
 v2.7保持与v2.6相同的两阶段DeepSeek流程和API预算：Semantic Spec Agent + 探针 + Spec SQL Agent + 确定性选择。本轮不采用自由LLM Judge，也不增加每题专用规则。
 
+当前生产架构、模块边界、评分流程与旁路实验状态见[ARCHITECTURE.md](ARCHITECTURE.md)。
+
 ## 最终成绩
 
 | 版本/口径 | Mini-Dev 2026 SQLite strict EX |
