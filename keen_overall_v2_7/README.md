@@ -62,6 +62,10 @@ v2.7保持与v2.6相同的两阶段DeepSeek流程和API预算：Semantic Spec Ag
 
 在排除此前小测的独立分层30道双错题上，原v2.7为0/30；v3候选池oracle恢复10/30（33.3%），自动主分支6/30，90/90候选可执行，平均每题3分支。说明候选覆盖方向有效，同时暴露新瓶颈是分支裁决/选择（候选池已有10个正确仅自动选对6）。该版仍为独立实验，不并入v2.7默认分数；详见[experiments/DEV1534_BOTHWRONG30_FORGE_V3.md](experiments/DEV1534_BOTHWRONG30_FORGE_V3.md)。
 
+## 极简动态Agent对照
+
+`simple_dynamic_agent.py`只保留Question/Evidence/完整Schema及DeepSeek自主`query→candidate→看真实结果→修改或finish`循环，不设规约模板/分支/Validator。在同一30题上候选池oracle仅4/30、自动4/30，但输出token仅为v3约7%、中位时延12.6秒（约10倍加速）。只有7/30最终SQL发生修订，仅Q1080由后续修订新增正确。说明结构约束确实增加了成本，也实质改善了候选覆盖；下一步值得探索轻量动态循环与少量证据分支的中间路线。详见[experiments/SIMPLE_DYNAMIC_BOTHWRONG30.md](experiments/SIMPLE_DYNAMIC_BOTHWRONG30.md)。
+
 ## 入口
 
 - 生产生成：`python -m keen_overall_v2_7.multi_agent_unit ...`
@@ -70,3 +74,5 @@ v2.7保持与v2.6相同的两阶段DeepSeek流程和API预算：Semantic Spec Ag
 - 失败题候选闭环：`python -m keen_overall_v2_7.candidate_forge ...`
 - 证据画像与歧义分支候选：`python -m keen_overall_v2_7.candidate_forge_v3 ...`
 - v3候选池评测：`python -m keen_overall_v2_7.evaluate_forge_v3 ...`
+- 极简动态Agent：`python -m keen_overall_v2_7.simple_dynamic_agent ...`
+- 极简动态Agent评测：`python -m keen_overall_v2_7.evaluate_simple_dynamic ...`
