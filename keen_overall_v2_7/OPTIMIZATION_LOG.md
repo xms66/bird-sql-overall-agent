@@ -128,3 +128,11 @@
 - Answer Agent更多使用执行查询构造目标：executed_query17→24题（正确1→3），explicit_answer13→6题（仍0正确）；SQL复现目标29/30。
 - 局限：契约仍会把前置Which实体名加入输出（Q1020多name、Q983多constructor name）；Q1457契约列正确但公式/查询逻辑错、目标为空；其余大量为标注口径冲突。
 - 成本：126次调用，输出9.95万token，中位12.47秒。当前30题已反复使用，下一版2.7.3应验证交付物作用域并改用独立样本，避免过拟合。详见`experiments/ANSWER_CONTRACT_V272_BOTHWRONG30.md`。
+
+## Answer-First多版饱和验证（v2.7.3/v2.7.4，2026-12-29）
+
+- 建立独立B组30双错题（排除此前所有实验样本）。纯v2.7.1 B组0/30，v2.7.2 B组3/30，验证Answer Contract有真实泛化收益。
+- v2.7.3交付物作用域：A组3→5（Q983/Q1020只交付URL/API id），B组仍3/30，无独立样本增量。
+- v2.7.4独立Answer Auditor：A组仍5、B组仍3；只改动少数错误目标，无新增正确，调用增至171–177次、输出约12万token，成本增而收益0。
+- 两组中Realizer始终约29/30复现目标，SQL翻译非瓶颈；剩余错误集中于单假设无法覆盖的标注约定/金标冲突（去重vs行、同名合并、tie/LIMIT、表选择、题面与金标不一致）。
+- 结论：单目标Answer-First路线饱和，停止继续造2.7.5/2.7.6单路变体；保留Answer Contract/Realizer为组件，仅可与多答案假设+独立选择结合。当前生产v2.7不变。详见`experiments/ANSWER_FIRST_SATURATION_V271_V274.md`。

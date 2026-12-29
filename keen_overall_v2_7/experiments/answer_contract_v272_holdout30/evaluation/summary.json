@@ -1,0 +1,50 @@
+{
+  "total": 30,
+  "gold_valid": 30,
+  "status_ok": 30,
+  "prior_correct": 0,
+  "target_answer_correct": 3,
+  "target_answer_accuracy": 0.1,
+  "selected_correct": 3,
+  "candidate_pool_oracle": 3,
+  "selected_matches_target": 29,
+  "source_query_candidate_correct": 3,
+  "realizer_candidate_correct": 3,
+  "recovered_indexes": [
+    75,
+    283,
+    1449
+  ],
+  "selected_recovered_indexes": [
+    75,
+    283,
+    1449
+  ],
+  "failure_stages": {
+    "answer_solving_failed": 27,
+    "both_correct": 3
+  },
+  "target_source_counts": {
+    "explicit_answer": 4,
+    "executed_query": 26
+  },
+  "target_correct_by_source": {
+    "executed_query": {
+      "total": 26,
+      "correct": 3
+    },
+    "explicit_answer": {
+      "total": 4,
+      "correct": 0
+    }
+  },
+  "db_oracle": {
+    "california_schools": 1,
+    "student_club": 1,
+    "toxicology": 1
+  },
+  "difficulty_oracle": {
+    "moderate": 2,
+    "simple": 1
+  }
+}

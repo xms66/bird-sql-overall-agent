@@ -25,6 +25,7 @@ This separates problem-solving failure from SQL-translation failure.
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import math
 import os
@@ -134,6 +135,62 @@ Return strict JSON only:
   "derivation_plan": ["steps to compute the final answer"],
   "uncertainties": ["unresolved convention if any"]
 }"""
+
+
+DELIVERABLE_SCOPE_V273 = """
+ADDITIONAL v2.7.3 DELIVERABLE-SCOPE RULES:
+- Explicit delivery imperatives define the output: phrases such as
+  "give/state/indicate/list out/provide [X]" request X (and every object joined
+  by "and"), not extra helper fields.
+- A preceding "Which/Who/What ...?" clause frequently identifies/selects the
+  target entity. Do NOT automatically include that entity's name, ID, date or
+  score as an output column unless the question asks to list/name/return it or
+  the delivery phrase explicitly asks for it.
+  Example patterns:
+  * "Which player ...? Indicate the player's api id." -> only the api id.
+  * "Which constructor ...? Give its introduction website?" -> only the URL.
+  * "Who ...? Give full name and phone." -> the full-name stored columns + phone.
+  * "Which hero was fastest?" with no further delivery phrase -> the hero's name.
+- Never add diagnostic/ranking/measure columns merely to explain how the target
+  was selected.
+- If Evidence decomposes a requested field into stored columns, retain those
+  columns separately exactly as before.
+"""
+
+
+ANSWER_AUDITOR_V274_SYSTEM = """You are an independent Answer Auditor for SQLite BIRD tasks.
+An Answer Agent has proposed a concrete FINAL ANSWER TABLE after database investigation.
+Do not rubber-stamp it. Independently verify whether its values, columns and rowset truly
+follow Question + Evidence + the resolved Answer Contract and actual database facts.
+
+Audit concrete risks:
+- output deliverable scope and representation (columns count/order, split vs concat,
+  raw code vs label, missing/extra helper columns);
+- explicit Evidence bindings/formulas: sign, numerator/denominator population, units,
+  percentage scaling, aggregation grain, DISTINCT scope, join path, filters, date bounds;
+- an empty target answer is suspicious unless the evidence genuinely implies none:
+  check whether an over-restrictive filter / wrong table / wrong stored value caused it;
+- row count/tie/limit and duplicate-entity vs observation-row grain;
+- observed value plausibility (e.g. 0 rows when matching rows visibly exist, NULLs caused
+  by failed joins, obvious magnitude/unit errors).
+
+You may run up to TWO new read-only queries to settle concrete doubts.
+Return strict JSON only, one action per turn:
+1. {"action":"query","sql":"SELECT ...","reason":"what target claim this verifies"}
+   Actual result will be returned.
+2. {"action":"verdict","decision":"accept|revise","checks":[
+      {"aspect":"...","status":"pass|fail","observed":"..."}
+   ],"revised_answer":{
+      "columns":["..."],"rows":[[...]],
+      "source_query_id":"P1/Q1/AQ1 or null",
+      "derivation":"...","confidence":0.0
+   },"reason":"..."}
+   - decision=accept: keep the proposed target unchanged.
+   - decision=revise: revised_answer is the complete corrected target. It may promote an
+     already executed P*/Q*/AQ* query result or provide explicit typed rows.
+
+Only revise for a concrete evidence/contract inconsistency, not stylistic preference.
+No gold is shown. Never request writes/DDL."""
 
 
 def execute_full(
@@ -250,6 +307,16 @@ def main() -> None:
         action="store_true",
         help="first resolve exact answer columns/representation/formulas (v2.7.2 branch)",
     )
+    parser.add_argument(
+        "--deliverable-scope-v273",
+        action="store_true",
+        help="with v272 contract: scopes outputs to explicit Give/Indicate/State deliverables",
+    )
+    parser.add_argument(
+        "--answer-audit-v274",
+        action="store_true",
+        help="independently audit the proposed target answer before SQL realization",
+    )
     args = parser.parse_args()
     key = os.environ.get("DEEPSEEK_API_KEY", "").strip()
     if not key:
@@ -327,6 +394,9 @@ def main() -> None:
         stage_tele: dict[str, Any] = {}
         answer_turns: list[dict[str, Any]] = []
         new_queries: list[dict[str, Any]] = []
+        audit_turns: list[dict[str, Any]] = []
+        audit_queries: list[dict[str, Any]] = []
+        audit_result: dict[str, Any] | None = None
         realizer_attempts: list[dict[str, Any]] = []
         candidates: list[dict[str, Any]] = []
         answer_target: dict[str, Any] | None = None
@@ -355,8 +425,11 @@ def main() -> None:
             # v2.7.2 branch: resolve exact answer columns/representation first.
             if args.answer_contract_v272:
                 t0 = time.time()
+                contract_system = ANSWER_CONTRACT_SYSTEM
+                if args.deliverable_scope_v273:
+                    contract_system += "\n" + DELIVERABLE_SCOPE_V273
                 contract_messages = [
-                    {"role": "system", "content": ANSWER_CONTRACT_SYSTEM},
+                    {"role": "system", "content": contract_system},
                     {
                         "role": "user",
                         "content": (
@@ -478,6 +551,163 @@ def main() -> None:
             if answer_target is None:
                 raise RuntimeError("answer_agent_no_target")
 
+            # v2.7.4: independently audit the proposed answer table before SQL
+            # realization. The auditor may query the DB and replace the target.
+            if args.answer_audit_v274:
+                original_target = copy.deepcopy(answer_target)
+                audit_messages: list[dict[str, str]] = [
+                    {"role": "system", "content": ANSWER_AUDITOR_V274_SYSTEM},
+                    {
+                        "role": "user",
+                        "content": (
+                            f"Question:\n{q['question']}\n\nEvidence:\n{q.get('evidence') or ''}\n\n"
+                            f"Full M-Schema:\n{schema}\n\n"
+                            f"Resolved Answer Contract:\n{json.dumps(answer_contract or {}, ensure_ascii=False, indent=2)}\n\n"
+                            f"Frozen v2.7 probes:\n{json.dumps([{'probe_id': p['probe_id'], 'purpose': p['purpose'], 'sql': p['sql'], 'execution_preview': p['execution_preview']} for p in prior_probes], ensure_ascii=False, indent=2)}\n\n"
+                            f"Answer Agent's new queries:\n{json.dumps([{'query_id': x['query_id'], 'sql': x['sql'], 'execution': preview(x['execution'], 25)} for x in new_queries], ensure_ascii=False, indent=2)}\n\n"
+                            f"PROPOSED FINAL ANSWER TARGET:\n"
+                            f"{json.dumps({'columns': answer_target['columns'], 'rows': answer_target['rows'][:80], 'total_rows': len(answer_target['rows']), 'full_result_truncated': answer_target.get('full_result_truncated', False), 'source_query_id': answer_target.get('source_query_id'), 'source_sql': answer_target.get('source_sql'), 'derivation': answer_target.get('derivation'), 'target_source': answer_target.get('target_source')}, ensure_ascii=False, indent=2)}\n\n"
+                            "Audit the target against the question, evidence, contract and observations. Use action=query to verify concrete doubts, or action=verdict when ready. Remember an empty/extra/missing-column target must be justified."
+                        ),
+                    },
+                ]
+                audit_decision = "no_verdict"
+                audit_checks: list[Any] = []
+                audit_reason = ""
+                audit_revised = False
+                for audit_no in range(3):
+                    t0 = time.time()
+                    aobj, araw, atele = complete_with_retry(audit_messages)
+                    add_stage_tele(f"answer_audit_turn_{audit_no+1}", atele, time.time() - t0)
+                    if aobj is None:
+                        warnings.append("answer_auditor_invalid_json")
+                        break
+                    aaction = str(aobj.get("action") or "").strip().lower()
+                    if aaction in {"query", "sql_query", "probe", "inspect"}:
+                        asql = str(aobj.get("sql") or "").strip()
+                        if len(audit_queries) >= 2:
+                            observation = {"ok": False, "error": "auditor query budget exhausted (2); issue a verdict now"}
+                            audit_turns.append({"turn": audit_no + 1, "action": "query_budget_exhausted", "model": aobj, "observation": observation})
+                        else:
+                            aex = execute_full(asql, db_file, db_id, max_rows=120, max_output_chars=180000)
+                            aqid = f"AQ{len(audit_queries)+1}"
+                            audit_queries.append({"query_id": aqid, "sql": asql, "reason": str(aobj.get("reason") or "")[:700], "execution": aex})
+                            observation = {"query_id": aqid, "execution": preview(aex, 25)}
+                            audit_turns.append({"turn": audit_no + 1, "action": "query", "model": aobj, "observation": observation})
+                        audit_messages.append({"role": "assistant", "content": araw})
+                        audit_messages.append({"role": "user", "content": "Auditor query observation:\n" + json.dumps(observation, ensure_ascii=False)})
+                        continue
+                    if aaction in {"verdict", "accept", "revise", "answer", "final"}:
+                        decision_raw = str(aobj.get("decision") or aaction).strip().lower()
+                        if decision_raw in {"accept", "accepted", "keep"}:
+                            audit_decision = "accept"
+                            audit_checks = aobj.get("checks") or []
+                            audit_reason = str(aobj.get("reason") or "")[:1200]
+                            audit_turns.append({"turn": audit_no + 1, "action": "verdict", "decision": "accept", "model": aobj})
+                            break
+                        if decision_raw in {"revise", "revised", "replace", "reject"}:
+                            ra = aobj.get("revised_answer")
+                            if not isinstance(ra, dict):
+                                ra = aobj.get("answer") if isinstance(aobj.get("answer"), dict) else None
+                            observation: dict[str, Any] = {"ok": False, "error": "decision=revise requires revised_answer object"}
+                            if ra is not None:
+                                rsource = ra.get("source_query_id")
+                                rsource = str(rsource).strip() if rsource else ""
+                                rderivation = str(ra.get("derivation") or aobj.get("reason") or "")[:1500]
+                                rconfidence = ra.get("confidence")
+                                if rsource:
+                                    src_obj = None
+                                    for p in prior_probes:
+                                        if p["probe_id"].lower() == rsource.lower():
+                                            src_obj = p
+                                            break
+                                    if src_obj is None:
+                                        for nq in new_queries:
+                                            if nq["query_id"].lower() == rsource.lower():
+                                                src_obj = nq
+                                                break
+                                    if src_obj is None:
+                                        for aq in audit_queries:
+                                            if aq["query_id"].lower() == rsource.lower():
+                                                src_obj = aq
+                                                break
+                                    if src_obj is None:
+                                        observation = {"ok": False, "error": f"unknown revised source_query_id {rsource}"}
+                                    else:
+                                        rex = execute_full(src_obj["sql"], db_file, db_id, max_rows=300, max_output_chars=300000)
+                                        if not rex.get("ok"):
+                                            observation = {"ok": False, "error": "revised source query failed", "execution": preview(rex)}
+                                        else:
+                                            answer_target = {
+                                                "columns": rex.get("columns") or [],
+                                                "rows": rex.get("rows") or [],
+                                                "source_query_id": src_obj.get("probe_id") or src_obj.get("query_id"),
+                                                "source_sql": src_obj["sql"],
+                                                "derivation": rderivation,
+                                                "confidence": rconfidence,
+                                                "target_source": "audited_executed_query",
+                                                "full_result_truncated": bool(rex.get("truncated")),
+                                            }
+                                            audit_decision = "revise"
+                                            audit_checks = aobj.get("checks") or []
+                                            audit_reason = str(aobj.get("reason") or "")[:1200]
+                                            audit_revised = True
+                                            observation = {"ok": True, "accepted_revision": True, "source_query_id": answer_target["source_query_id"], "row_count": len(answer_target["rows"])}
+                                else:
+                                    rrows = ra.get("rows")
+                                    if row_set(rrows) is None:
+                                        observation = {"ok": False, "error": "revised explicit answer rows must be list of row lists"}
+                                    else:
+                                        answer_target = {
+                                            "columns": ra.get("columns") or [],
+                                            "rows": rrows,
+                                            "source_query_id": None,
+                                            "source_sql": None,
+                                            "derivation": rderivation,
+                                            "confidence": rconfidence,
+                                            "target_source": "audited_explicit_answer",
+                                            "full_result_truncated": False,
+                                        }
+                                        audit_decision = "revise"
+                                        audit_checks = aobj.get("checks") or []
+                                        audit_reason = str(aobj.get("reason") or "")[:1200]
+                                        audit_revised = True
+                                        observation = {"ok": True, "accepted_revision": True, "row_count": len(rrows)}
+                            audit_turns.append({"turn": audit_no + 1, "action": "verdict", "decision": "revise", "model": aobj, "observation": observation})
+                            if audit_revised:
+                                break
+                            audit_messages.append({"role": "assistant", "content": araw})
+                            audit_messages.append({"role": "user", "content": "Auditor verdict rejected:\n" + json.dumps(observation, ensure_ascii=False)})
+                            continue
+                    observation = {"ok": False, "error": "auditor action must be query or verdict"}
+                    audit_turns.append({"turn": audit_no + 1, "action": "invalid_action", "model": aobj, "observation": observation})
+                    audit_messages.append({"role": "assistant", "content": araw})
+                    audit_messages.append({"role": "user", "content": "Observation:\n" + json.dumps(observation, ensure_ascii=False)})
+                if audit_decision == "no_verdict":
+                    warnings.append("answer_auditor_no_verdict_kept_original")
+                audit_result = {
+                    "decision": audit_decision,
+                    "revised": audit_revised,
+                    "checks": audit_checks,
+                    "reason": audit_reason,
+                    "original_target": {
+                        "columns": original_target.get("columns"),
+                        "rows_preview": (original_target.get("rows") or [])[:20],
+                        "row_count": len(original_target.get("rows") or []),
+                        "source_query_id": original_target.get("source_query_id"),
+                        "target_source": original_target.get("target_source"),
+                    },
+                    "final_target": {
+                        "columns": answer_target.get("columns"),
+                        "rows_preview": (answer_target.get("rows") or [])[:20],
+                        "row_count": len(answer_target.get("rows") or []),
+                        "source_query_id": answer_target.get("source_query_id"),
+                        "target_source": answer_target.get("target_source"),
+                    },
+                    "turns": audit_turns,
+                    "queries": audit_queries,
+                }
+
             # Source query itself is a candidate; it defined the target if promoted.
             if answer_target.get("source_sql"):
                 source_sql = str(answer_target["source_sql"])
@@ -589,11 +819,16 @@ def main() -> None:
             "selected": "answer_first_failed_kept_old" if error else "answer_first_v271_candidate",
             "answer_first": {
                 "version": (
-                    "v2.7.2_answer_contract_first"
+                    "v2.7.4_answer_contract_audit"
+                    if args.answer_audit_v274
+                    else "v2.7.3_answer_contract_deliverable_scope"
+                    if args.deliverable_scope_v273
+                    else "v2.7.2_answer_contract_first"
                     if args.answer_contract_v272
                     else "v2.7.1_answer_first"
                 ),
                 "answer_contract": answer_contract,
+                "answer_audit": audit_result,
                 "prior_spec": prior_spec,
                 "prior_probes_used": len(prior_probes),
                 "answer_turns": answer_turns,

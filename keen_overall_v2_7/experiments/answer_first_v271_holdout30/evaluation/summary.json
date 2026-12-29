@@ -1,0 +1,34 @@
+{
+  "total": 30,
+  "gold_valid": 30,
+  "status_ok": 30,
+  "prior_correct": 0,
+  "target_answer_correct": 0,
+  "target_answer_accuracy": 0.0,
+  "selected_correct": 0,
+  "candidate_pool_oracle": 0,
+  "selected_matches_target": 29,
+  "source_query_candidate_correct": 0,
+  "realizer_candidate_correct": 0,
+  "recovered_indexes": [],
+  "selected_recovered_indexes": [],
+  "failure_stages": {
+    "answer_solving_failed": 30
+  },
+  "target_source_counts": {
+    "executed_query": 16,
+    "explicit_answer": 14
+  },
+  "target_correct_by_source": {
+    "executed_query": {
+      "total": 16,
+      "correct": 0
+    },
+    "explicit_answer": {
+      "total": 14,
+      "correct": 0
+    }
+  },
+  "db_oracle": {},
+  "difficulty_oracle": {}
+}

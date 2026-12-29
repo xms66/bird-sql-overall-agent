@@ -84,6 +84,10 @@ v2.7保持与v2.6相同的两阶段DeepSeek流程和API预算：Semantic Spec Ag
 
 `answer_contract_v272.py`在2.7.1之前增加Answer Contract Resolver，只确定最终答案列/存储表示/标量或行集/粒度/公式绑定，再让Answer Agent求值。同30题目标答案正确1→3/30，新增修复Q63（first/last分开+school/city）与Q1375（first_name/last_name分开），Q807保持；executed_query目标24题，显式口算降至6题且仍全错。SQL复现目标29/30；下一步2.7.3聚焦“Give/Indicate/State X只交付X”的交付物作用域，并需在独立样本验证。详见[experiments/ANSWER_CONTRACT_V272_BOTHWRONG30.md](experiments/ANSWER_CONTRACT_V272_BOTHWRONG30.md)。
 
+## Answer-First v2.7.3/v2.7.4与饱和结论
+
+在独立B组30题验证：纯v2.7.1为0/30，v2.7.2 Answer Contract为3/30，确认合同解析真实可泛化。v2.7.3交付物作用域在A组3→5但B组仍3；v2.7.4同模型Answer Auditor在A/B均无新增正确却显著涨价。Realizer始终约29/30复现目标，剩余错误集中在单假设无法覆盖的标注约定与金标冲突。单目标Answer-First路线已饱和；保留Answer Contract/Realizer作为组件，不再做单路2.7.5微调。详见[experiments/ANSWER_FIRST_SATURATION_V271_V274.md](experiments/ANSWER_FIRST_SATURATION_V271_V274.md)。
+
 ## 入口
 
 - 生产生成：`python -m keen_overall_v2_7.multi_agent_unit ...`
@@ -99,3 +103,5 @@ v2.7保持与v2.6相同的两阶段DeepSeek流程和API预算：Semantic Spec Ag
 - Answer-First实验：`python -m keen_overall_v2_7.answer_first_v271 ...`
 - Answer-First评测：`python -m keen_overall_v2_7.evaluate_answer_first_v271 ...`
 - v2.7.2 Answer Contract First：`python -m keen_overall_v2_7.answer_contract_v272 ...`
+- v2.7.3 交付物作用域：`python -m keen_overall_v2_7.answer_scope_v273 ...`
+- v2.7.4 Answer Audit：`python -m keen_overall_v2_7.answer_audit_v274 ...`
