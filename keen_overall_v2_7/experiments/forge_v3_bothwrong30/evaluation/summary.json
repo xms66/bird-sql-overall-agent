@@ -1,0 +1,55 @@
+{
+  "total": 30,
+  "gold_valid": 30,
+  "status_ok": 30,
+  "prior_correct": 0,
+  "selected_correct": 6,
+  "candidate_pool_oracle": 10,
+  "oracle_net_vs_prior": 10,
+  "recovered_indexes": [
+    637,
+    741,
+    807,
+    930,
+    983,
+    1020,
+    1080,
+    1338,
+    1375,
+    1457
+  ],
+  "solver_original_oracle": 10,
+  "selected_recovered_indexes": [
+    741,
+    807,
+    1020,
+    1080,
+    1375,
+    1457
+  ],
+  "questions_with_multiple_correct_candidates": 1,
+  "candidate_total": 90,
+  "candidate_executable": 90,
+  "candidate_exec_rate": 1.0,
+  "branch_count_distribution": {
+    "1": 4,
+    "2": 6,
+    "3": 6,
+    "4": 14
+  },
+  "mean_candidates_per_question": 3.0,
+  "questions_with_result_distinct_from_prior": 27,
+  "mean_distinct_candidate_signatures": 2.83,
+  "db_oracle": {
+    "codebase_community": 1,
+    "european_football_2": 2,
+    "formula_1": 2,
+    "student_club": 3,
+    "superhero": 2
+  },
+  "difficulty_oracle": {
+    "challenging": 1,
+    "moderate": 4,
+    "simple": 5
+  }
+}
