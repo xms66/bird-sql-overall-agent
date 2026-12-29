@@ -30,6 +30,7 @@ from keen_overall_v2_6 import selector_v26 as S26  # noqa: E402
 from keen_overall_v2_7 import candidate_forge as CF  # noqa: E402
 from keen_overall_v2_7 import candidate_forge_v3 as V3  # noqa: E402
 from keen_overall_v2_7 import execution_repair as ER  # noqa: E402
+from keen_overall_v2_7.fewshot_examples import FEWSHOT_MESSAGE  # noqa: E402
 from keen_overall_v2_7 import simple_dynamic_agent as SD  # noqa: E402
 
 
@@ -98,6 +99,11 @@ def main() -> None:
     parser.add_argument("--max-queries", type=int, default=6)
     parser.add_argument("--max-candidates", type=int, default=4)
     parser.add_argument("--max-validations", type=int, default=5)
+    parser.add_argument(
+        "--fewshot",
+        action="store_true",
+        help="prepend the five train-derived v2.7 experience exemplars",
+    )
     args = parser.parse_args()
     key = os.environ.get("DEEPSEEK_API_KEY", "").strip()
     if not key:
@@ -138,16 +144,29 @@ def main() -> None:
         db_file = args.db_root / db_id / f"{db_id}.sqlite"
         schema = (args.schema_dir / f"{db_id}.txt").read_text(encoding="utf-8")
         old_sql = str(old.get("selected_sql") or old.get("sql") or "")
-        messages: list[dict[str, str]] = [
-            {"role": "system", "content": GUIDED_SYSTEM_PROMPT},
+        messages: list[dict[str, str]] = [{"role": "system", "content": GUIDED_SYSTEM_PROMPT}]
+        if args.fewshot:
+            messages.extend(
+                [
+                    {"role": "user", "content": FEWSHOT_MESSAGE},
+                    {
+                        "role": "assistant",
+                        "content": (
+                            "Understood. I will follow the transferable principles, use the "
+                            "new question's own Evidence/schema/data, and return one JSON action."
+                        ),
+                    },
+                ]
+            )
+        messages.append(
             {
                 "role": "user",
                 "content": (
                     f"Question:\n{q['question']}\n\nEvidence:\n{q.get('evidence') or ''}\n\n"
                     f"Full M-Schema:\n{schema}"
                 ),
-            },
-        ]
+            }
+        )
         turns: list[dict[str, Any]] = []
         queries: list[dict[str, Any]] = []
         candidates: list[dict[str, Any]] = []
@@ -190,7 +209,22 @@ def main() -> None:
 
         try:
             for _ in range(args.max_turns):
-                obj, raw, _, call_tele = ER.complete_json(llm, messages)
+                obj: dict[str, Any] | None = None
+                raw = ""
+                call_tele = A.new_telemetry()
+                for attempt in range(3):
+                    try:
+                        obj, raw, _, one_tele = ER.complete_json(llm, messages)
+                        for k, v in one_tele.items():
+                            if isinstance(v, (int, float)):
+                                call_tele[k] = call_tele.get(k, 0) + v
+                        if obj is not None:
+                            break
+                    except Exception:
+                        if attempt == 2:
+                            raise
+                    if attempt < 2:
+                        time.sleep(1.5 * (attempt + 1))
                 if obj is None:
                     add_turn(call_tele, None, raw, "invalid_json", {"ok": False, "error": "invalid JSON"}, None)
                     raise RuntimeError("invalid_json")
@@ -416,7 +450,7 @@ def main() -> None:
                 else "guided_dynamic_candidate"
             ),
             "agent": {
-                "version": "guided_dynamic_v2",
+                "version": "guided_dynamic_v2_fewshot" if args.fewshot else "guided_dynamic_v2",
                 "finish_mode": finish_mode,
                 "turns": turns,
                 "queries": queries,

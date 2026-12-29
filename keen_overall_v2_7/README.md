@@ -70,6 +70,10 @@ v2.7保持与v2.6相同的两阶段DeepSeek流程和API预算：Semantic Spec Ag
 
 `guided_dynamic_agent.py`保持单模型自主决策，在提示词中强化题意拆解、目的性查库、真实观察原则，并要求每个候选执行后完成结构化`validate`才能`finish`。同30题候选池/最终均5/30（自由基线4、forge_v3候选池10/最终6）；40/40候选可执行，输出18.1万token、中位16.1秒。Q741由修订新增正确、Q1080首版由错变对，但31次自检30次直接通过，提示词纪律无法替代独立反证与候选多样性。详见[experiments/GUIDED_DYNAMIC_BOTHWRONG30.md](experiments/GUIDED_DYNAMIC_BOTHWRONG30.md)。
 
+## v2.7经验Few-shot
+
+`fewshot_examples.py`从独立BIRD train库沉淀5类v2.7经验：Evidence字段绑定、实体去重、百分比分母、全名分开输出、极值最小投影；通过`guided_dynamic_agent.py --fewshot`注入。同30题候选池/最终仍5/30，Q983/Q1020因输出合同提示由错变对，但Q741/Q1080因单侧先验回退；首版正确4→5，修订新增正确1→0，输入token增加约11.8%。few-shot能教最小投影，但容易把DISTINCT/分组示例当模板，需要成对正反例而非继续堆同向例子。详见[experiments/FEWSHOT_GUIDED_BOTHWRONG30.md](experiments/FEWSHOT_GUIDED_BOTHWRONG30.md)。
+
 ## 入口
 
 - 生产生成：`python -m keen_overall_v2_7.multi_agent_unit ...`
@@ -81,3 +85,4 @@ v2.7保持与v2.6相同的两阶段DeepSeek流程和API预算：Semantic Spec Ag
 - 极简动态Agent：`python -m keen_overall_v2_7.simple_dynamic_agent ...`
 - 极简动态Agent评测：`python -m keen_overall_v2_7.evaluate_simple_dynamic ...`
 - 受约束极简单Agent：`python -m keen_overall_v2_7.guided_dynamic_agent ...`
+- 受约束极简单Agent+few-shot：`python -m keen_overall_v2_7.guided_dynamic_agent --fewshot ...`

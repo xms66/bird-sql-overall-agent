@@ -1,0 +1,55 @@
+{
+  "total": 30,
+  "status_ok": 30,
+  "prior_correct": 0,
+  "selected_correct": 5,
+  "candidate_pool_oracle": 5,
+  "first_executable_correct": 5,
+  "correct_added_by_revision": [],
+  "recovered_indexes": [
+    807,
+    983,
+    1020,
+    1375,
+    1457
+  ],
+  "selected_recovered_indexes": [
+    807,
+    983,
+    1020,
+    1375,
+    1457
+  ],
+  "candidate_total": 37,
+  "candidate_executable": 37,
+  "questions_with_candidate_revision": 5,
+  "questions_with_result_distinct_from_prior": 19,
+  "mean_turns": 6.87,
+  "mean_queries": 3.33,
+  "mean_candidates": 1.23,
+  "turn_distribution": {
+    "10": 4,
+    "11": 3,
+    "12": 1,
+    "4": 8,
+    "5": 4,
+    "6": 3,
+    "7": 5,
+    "8": 2
+  },
+  "finish_modes": {
+    "validated_then_finished": 29,
+    "max_turns_used_last_unvalidated_candidate": 1
+  },
+  "db_oracle": {
+    "european_football_2": 1,
+    "formula_1": 1,
+    "student_club": 2,
+    "superhero": 1
+  },
+  "difficulty_oracle": {
+    "challenging": 1,
+    "moderate": 1,
+    "simple": 3
+  }
+}
