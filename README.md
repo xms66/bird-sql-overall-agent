@@ -156,6 +156,11 @@ the next production improvements.
   90% score does not transfer to the full dev distribution. Public-dev
   pretraining exposure cannot be ruled out; audit and results are under
   `keen_overall_v2_7/experiments/dev1534_full/`.
+- Structural execution-repair pilot on a fixed sample of 100 dev1534
+  v2.7-wrong questions recovered **22/100** after 84 successful repairs
+  (26.2% among completed cases); 16 were unfinished because of API balance
+  and concurrency limits. Correct-question controls and gating are still
+  required before production use.
 
 ### Reference optimization pipeline (`v0.4-contract`)
 

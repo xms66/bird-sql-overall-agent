@@ -1,0 +1,40 @@
+{
+  "total": 100,
+  "prior_correct": 0,
+  "selected_correct": 22,
+  "net_vs_prior": 22,
+  "recovered": [
+    21,
+    43,
+    59,
+    118,
+    219,
+    326,
+    332,
+    334,
+    366,
+    392,
+    393,
+    404,
+    511,
+    524,
+    575,
+    605,
+    658,
+    711,
+    718,
+    957,
+    1169,
+    1239
+  ],
+  "regressed": [],
+  "consensus_confirmed_or_overridden": 100,
+  "override_count": 0,
+  "fallback_count": 0,
+  "selected_sources": {
+    "v2.7_execution_repair": 84,
+    "v2.7_repair_kept_original": 16
+  },
+  "candidate_pool_oracle": 0,
+  "average_correct_candidates_among_recovered": 0.0
+}

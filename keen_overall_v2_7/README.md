@@ -48,6 +48,10 @@ v2.7保持与v2.6相同的两阶段DeepSeek流程和API预算：Semantic Spec Ag
 
 因此该路线因对照回归被否决，未用于最终v2.7成绩。
 
+## 执行反馈修复扩展
+
+新增独立`execution_repair.py`：对已判错SQL展示真实执行结果，要求DeepSeek high reasoning定位缺陷、申请最多2条只读探针并修复。固定抽样的dev1534错题100中，原v2.7为0/100；84题完成修复后恢复22题（总恢复22%，完成样本26.2%），16题因DeepSeek余额/并发限流未完成。尚无正确题对照，暂不并入默认分数；详见[experiments/DEV1534_WRONG100_REPAIR.md](experiments/DEV1534_WRONG100_REPAIR.md)。
+
 ## 入口
 
 - 生产生成：`python -m keen_overall_v2_7.multi_agent_unit ...`
