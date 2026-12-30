@@ -92,6 +92,10 @@ v2.7保持与v2.6相同的两阶段DeepSeek流程和API预算：Semantic Spec Ag
 
 `askdata_minimal_agent.py`按AskData实现五路profile schema linking、literal索引修订、train top8 few-shot、三候选、SQLglot/执行/坏构造修复和结果多数投票。同30题候选池oracle4/30、最终3/30，90/90可执行；Q1020正确候选被两票错误多数压过，23/30三候选完全一致。说明在已有Evidence+M-Schema条件下，AskData主要收益空间已被现有metadata吃掉，且多数票不能解决共同语义偏见。详见[experiments/ASKDATA_MINIMAL_BOTHWRONG30.md](experiments/ASKDATA_MINIMAL_BOTHWRONG30.md)。
 
+## forge_v3多模型题意议会
+
+`understanding_council.py`在forge_v3前置DeepSeek主审问→GPT‑6.1 Sol反方反问→Gemini 4 Neon综合Dossier，保留全部动态探针/分支/Solver/Validator。同30题候选池oracle10→12、自动最终6→7；新增Q63/Q431覆盖，Q983/Q1338选对，但Q1457因三模型错误full-name拼接共识回退。OpenRouter约$4.18/30题，总token+13%，耗时中位134.7→240.7秒。说明追问/反问有真实中等收益，但需按风险路由并保留反方分支，不能当锁定合同。详见[experiments/MULTI_MODEL_UNDERSTANDING_COUNCIL_BOTHWRONG30.md](experiments/MULTI_MODEL_UNDERSTANDING_COUNCIL_BOTHWRONG30.md)。
+
 ## 入口
 
 - 生产生成：`python -m keen_overall_v2_7.multi_agent_unit ...`
@@ -110,3 +114,4 @@ v2.7保持与v2.6相同的两阶段DeepSeek流程和API预算：Semantic Spec Ag
 - v2.7.3 交付物作用域：`python -m keen_overall_v2_7.answer_scope_v273 ...`
 - v2.7.4 Answer Audit：`python -m keen_overall_v2_7.answer_audit_v274 ...`
 - AskData-style极简Agent：`python -m keen_overall_v2_7.askdata_minimal_agent ...`
+- forge_v3多模型题意议会：`python -m keen_overall_v2_7.candidate_forge_v3 --multi-understanding ...`

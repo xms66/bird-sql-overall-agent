@@ -51,6 +51,7 @@ from keen_overall_v2_4 import agent as A  # noqa: E402
 from keen_overall_v2_6 import selector_v26 as S26  # noqa: E402
 from keen_overall_v2_7 import candidate_forge as CF  # noqa: E402
 from keen_overall_v2_7 import execution_repair as ER  # noqa: E402
+from keen_overall_v2_7.understanding_council import UnderstandingCouncil  # noqa: E402
 
 
 STOPWORDS = {
@@ -112,7 +113,10 @@ Do not force a single answer yet. Return strict JSON only:
       "sql": "SELECT ..."
     }
   ]
-}"""
+}
+Keep the response compact: at most 4 probes and each probe SQL <= 900 characters.
+Prefer small aggregate/cardinality/value-domain queries; do not repeat schema text,
+long derivations, or prior SQL. Always close the JSON object within the output budget."""
 
 
 ADJUDICATE_V3_SYSTEM = """You are an evidence adjudicator for SQLite BIRD questions.
@@ -196,7 +200,11 @@ Return strict JSON only:
   "questions_still_uncertain": ["..."],
   "columns_to_profile": [{"table": "...", "column": "...", "purpose": "..."}],
   "probes": [{"ambiguity_id":"A1","purpose":"...","expected_discrimination":"...","sql":"SELECT ..."}]
-}"""
+}
+Concision is mandatory: at most TWO follow-up probes, each SQL <= 900 characters;
+assumptions and rationale <= 220 characters each; observed_evidence <= 350 chars.
+Do not repeat prior SQL or probe rows verbatim. Prefer finalizing branches now over
+writing long diagnostic queries; always close the JSON object within the budget."""
 
 
 RECONCILE_V3_SYSTEM = """You are reconciling a SQLite BIRD ambiguity ledger after a second
@@ -787,6 +795,8 @@ def main() -> None:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--max-branches", type=int, default=4)
+    parser.add_argument("--multi-understanding", action="store_true", help="run DeepSeek→GPT-6.1 Sol→Gemini 4 Neon requirements council before Explore")
+    parser.add_argument("--openrouter-key-file", type=Path, default=Path("/home/ubuntu/.config/keenSQL/openrouter.key"))
     args = parser.parse_args()
     key = os.environ.get("DEEPSEEK_API_KEY", "").strip()
     if not key:
@@ -813,6 +823,14 @@ def main() -> None:
     )
     llm = ER.MaxEffortDeepSeekLLM(cfg, key)
     profile_cache = ProfileCache(args.out / "db_profile_cache.json")
+    council = None
+    if args.multi_understanding:
+        if not args.openrouter_key_file.exists():
+            raise SystemExit(f"OpenRouter key file missing: {args.openrouter_key_file}")
+        or_key = args.openrouter_key_file.read_text(encoding="utf-8").strip()
+        if not or_key:
+            raise SystemExit("OpenRouter key is empty")
+        council = UnderstandingCouncil(llm, or_key, args.out / "understanding_cache")
     write_lock = threading.Lock()
     print(
         f"forge_v3: wanted={len(wanted)} cached={len(wanted) - len(pending)} pending={len(pending)} workers={args.workers}",
@@ -879,6 +897,25 @@ def main() -> None:
         validation1: dict[str, Any] = {}
         validation2: dict[str, Any] = {}
         confidence_preferred: str | None = None
+        council_result: dict[str, Any] | None = None
+        council_context = ""
+
+        if council is not None:
+            try:
+                council_result = council.run(
+                    index, q["question"], q.get("evidence") or "", schema, failure_context
+                )
+                for stage, value in council_result.get("stage_telemetry", {}).items():
+                    stage_telemetry[stage] = value
+                for stage, value in council_result.get("stage_secs", {}).items():
+                    stage_secs[stage] = value
+                council_context = (
+                    "\n\nMULTI-MODEL UNDERSTANDING DOSSIER (DeepSeek primary → GPT-6.1 Sol challenge → Gemini 4 Neon adjudication). "
+                    "Treat as a strong prior/checklist, but real database probes may overturn any claim:\n"
+                    + json.dumps(council_result.get("dossier") or {}, ensure_ascii=False, indent=2)
+                )
+            except Exception as exc:  # noqa: BLE001
+                warnings.append(f"understanding_council_failed:{type(exc).__name__}:{str(exc)[:200]}")
 
         try:
             # 1. Failure-aware hypothesis and evidence request generation.
@@ -890,6 +927,7 @@ def main() -> None:
                         "role": "user",
                         "content": (
                             base_common
+                            + council_context
                             + "\n\nPre-profiled candidate columns (sandboxed sqlite_peek, cached):\n"
                             + json.dumps(pre_profiles, ensure_ascii=False, indent=2)
                             + failure_context
@@ -916,9 +954,14 @@ def main() -> None:
                         "role": "user",
                         "content": (
                             base_common
+                            + council_context
                             + failure_context
-                            + "\n\nExplore diagnosis:\n"
-                            + json.dumps(obj1, ensure_ascii=False, indent=2)
+                            + "\n\nExplore diagnosis (raw probe SQL removed; executed observations are below):\n"
+                            + json.dumps(
+                                {k: v for k, v in obj1.items() if k != "probes"},
+                                ensure_ascii=False,
+                                indent=2,
+                            )
                             + "\n\nAdditional requested column profiles:\n"
                             + json.dumps(profiles1, ensure_ascii=False, indent=2)
                             + "\n\nRound-1 probe observations:\n"
@@ -1172,6 +1215,7 @@ def main() -> None:
                 "validation_review1": validation1,
                 "validation_review2": validation2,
                 "candidates": candidates,
+                "understanding_council": council_result,
                 "warnings": warnings,
                 "error": error,
                 "raw": raw_stages,

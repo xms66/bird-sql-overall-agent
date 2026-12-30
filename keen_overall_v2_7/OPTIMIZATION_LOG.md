@@ -144,3 +144,11 @@
 - Q1020出现“C2唯一正确、C1/C3两票一致错误”的案例，同模型多数票会压过少数正确候选；23/30三候选完全一致，候选多样性有限。
 - 成本261次调用、输出27.25万token、中位37.5秒；literal修订触发4题9次，纠错触发6题12次，均未改变核心语义歧义。
 - 适配边界：profile复用现有M-Schema而非重新LLM全库摘要，索引/TF-IDF/fewshot比论文LSH/embedding简化。结论：在已有Evidence+profiling元数据下AskData管线不优于约束极简Agent，不建议继续大投入。详见`experiments/ASKDATA_MINIMAL_BOTHWRONG30.md`。
+
+## forge_v3多模型题意议会（2026-12-30）
+
+- 新增`understanding_council.py`：DeepSeek主审问、GPT‑6.1 Sol反方反问、Gemini 4 Neon综合Dossier；保留forge_v3全部动态探针/分支/Solver/Validator，Dossier仅作Explore/Adjudicate强先验。
+- 修复合成的2个工程问题：Gemini 4 Neon 4K截断导致嵌套JSON误解析→8K+完整JSON校验+规范fallback；Adjudicate重复注入Explore原始长探针SQL导致24K超限→去重并限制探针/字段长度。
+- 同30题：全部30/30完成；候选池oracle **10→12/30**（新增Q63、Q431，无覆盖损失），自动最终 **6→7/30**（新增Q983、Q1338，Q1457因错误full-name拼接共识回退）。
+- 成本：调用147→227，总token234.2万→265.2万（+13%），耗时中位134.7→240.7秒；议会OpenRouter费用约$4.18/30题（GPT $0.899、Gemini $3.283），DeepSeek另计。下游forge阶段因澄清节省约59万token，部分抵消前置成本。
+- 结论：多模型追问/反问有真实但中等收益，同时会形成错误共识（Q1457）；应作为高风险题可选路由并保留反方分支，不直接并入默认v2.7。详见`experiments/MULTI_MODEL_UNDERSTANDING_COUNCIL_BOTHWRONG30.md`。

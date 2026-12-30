@@ -214,6 +214,7 @@ flowchart LR
 | `answer_scope_v273.py` | 合同+交付物作用域 | A组5/30、独立B组3/30；仅开发组额外收益 | 不单独生产化 |
 | `answer_audit_v274.py` | 合同+作用域+独立Answer Auditor | A/B均无新增正确，调用/输出显著增加 | 自审路线停止 |
 | `askdata_minimal_agent.py` | AskData profiling/linking/fewshot/3候选/majority实现 | 同30题候选池4/30、最终3/30，90/90可执行 | 论文方法对照，不进入生产 |
+| `understanding_council.py` + `candidate_forge_v3 --multi-understanding` | DeepSeek主审问→GPT‑6.1 Sol反问→Gemini 4 Neon综合Dossier前置forge_v3 | 同30题候选池10→12、最终6→7；OpenRouter$4.18/30；Q1457错误共识回退 | 有真实中等收益，需按风险路由/保留反方分支；未并入生产 |
 
 旁路评测均以“原v2.7错题”为起点，不能直接外推完整dev总分；正式集成前至少需要正确题对照、规则/模块消融和同题头对头。
 

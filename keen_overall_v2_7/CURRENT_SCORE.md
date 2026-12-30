@@ -37,3 +37,5 @@
 **Answer-First饱和验证：** 独立B组纯2.7.1为0/30、2.7.2为3/30；2.7.3交付物作用域A组3→5/B组仍3；2.7.4同模型Auditor A/B均无增量且成本显著上升。保留Answer Contract/Realizer组件，停止单目标Answer-First继续微调。
 
 **AskData-style极简实现：** 同30题五路schema linking+literal修订+train few-shot+3候选+多数票：候选池4/30、最终3/30，90/90可执行。未超过约束极简Agent，Q1020少数正确候选被多数票压过；不并入生产。
+
+**forge_v3多模型题意议会：** DeepSeek主审问+GPT‑6.1 Sol反问+Gemini 4 Neon综合Dossier；同30题候选池10→12、自动最终6→7，OpenRouter约$4.18/30题、总token+13%。有真实中等收益，也有错误共识回退；不并入生产。
