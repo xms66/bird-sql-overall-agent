@@ -136,3 +136,11 @@
 - v2.7.4独立Answer Auditor：A组仍5、B组仍3；只改动少数错误目标，无新增正确，调用增至171–177次、输出约12万token，成本增而收益0。
 - 两组中Realizer始终约29/30复现目标，SQL翻译非瓶颈；剩余错误集中于单假设无法覆盖的标注约定/金标冲突（去重vs行、同名合并、tie/LIMIT、表选择、题面与金标不一致）。
 - 结论：单目标Answer-First路线饱和，停止继续造2.7.5/2.7.6单路变体；保留Answer Contract/Realizer为组件，仅可与多答案假设+独立选择结合。当前生产v2.7不变。详见`experiments/ANSWER_FIRST_SATURATION_V271_V274.md`。
+
+## AskData论文方法极简实现（2026-12-30）
+
+- 实现AskData主要流程：M-Schema fused profiles、focused/full五种profile变体SQL生成、literal值索引与Schema Linking修订、字段并集、train TF-IDF top8 few-shot、3候选、SQLglot/执行/坏构造检查修复、结果set多数投票。
+- 同30题：候选池oracle4/30、多数投票最终3/30（807/1375/1457），90/90候选可执行；低于自由极简4、受约束5、forge_v3候选池10。
+- Q1020出现“C2唯一正确、C1/C3两票一致错误”的案例，同模型多数票会压过少数正确候选；23/30三候选完全一致，候选多样性有限。
+- 成本261次调用、输出27.25万token、中位37.5秒；literal修订触发4题9次，纠错触发6题12次，均未改变核心语义歧义。
+- 适配边界：profile复用现有M-Schema而非重新LLM全库摘要，索引/TF-IDF/fewshot比论文LSH/embedding简化。结论：在已有Evidence+profiling元数据下AskData管线不优于约束极简Agent，不建议继续大投入。详见`experiments/ASKDATA_MINIMAL_BOTHWRONG30.md`。

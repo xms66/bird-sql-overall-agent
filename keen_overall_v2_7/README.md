@@ -88,6 +88,10 @@ v2.7保持与v2.6相同的两阶段DeepSeek流程和API预算：Semantic Spec Ag
 
 在独立B组30题验证：纯v2.7.1为0/30，v2.7.2 Answer Contract为3/30，确认合同解析真实可泛化。v2.7.3交付物作用域在A组3→5但B组仍3；v2.7.4同模型Answer Auditor在A/B均无新增正确却显著涨价。Realizer始终约29/30复现目标，剩余错误集中在单假设无法覆盖的标注约定与金标冲突。单目标Answer-First路线已饱和；保留Answer Contract/Realizer作为组件，不再做单路2.7.5微调。详见[experiments/ANSWER_FIRST_SATURATION_V271_V274.md](experiments/ANSWER_FIRST_SATURATION_V271_V274.md)。
 
+## AskData论文方法极简实现
+
+`askdata_minimal_agent.py`按AskData实现五路profile schema linking、literal索引修订、train top8 few-shot、三候选、SQLglot/执行/坏构造修复和结果多数投票。同30题候选池oracle4/30、最终3/30，90/90可执行；Q1020正确候选被两票错误多数压过，23/30三候选完全一致。说明在已有Evidence+M-Schema条件下，AskData主要收益空间已被现有metadata吃掉，且多数票不能解决共同语义偏见。详见[experiments/ASKDATA_MINIMAL_BOTHWRONG30.md](experiments/ASKDATA_MINIMAL_BOTHWRONG30.md)。
+
 ## 入口
 
 - 生产生成：`python -m keen_overall_v2_7.multi_agent_unit ...`
@@ -105,3 +109,4 @@ v2.7保持与v2.6相同的两阶段DeepSeek流程和API预算：Semantic Spec Ag
 - v2.7.2 Answer Contract First：`python -m keen_overall_v2_7.answer_contract_v272 ...`
 - v2.7.3 交付物作用域：`python -m keen_overall_v2_7.answer_scope_v273 ...`
 - v2.7.4 Answer Audit：`python -m keen_overall_v2_7.answer_audit_v274 ...`
+- AskData-style极简Agent：`python -m keen_overall_v2_7.askdata_minimal_agent ...`

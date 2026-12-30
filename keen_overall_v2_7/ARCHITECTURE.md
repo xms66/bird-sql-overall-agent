@@ -213,6 +213,7 @@ flowchart LR
 | `answer_contract_v272.py` | 先解析答案合同，再求值→Realizer | 同30题目标/最终3/30，新增修复Q63/Q1375，SQL复现仍29/30 | 有效微步；下一步验证交付物作用域与独立样本 |
 | `answer_scope_v273.py` | 合同+交付物作用域 | A组5/30、独立B组3/30；仅开发组额外收益 | 不单独生产化 |
 | `answer_audit_v274.py` | 合同+作用域+独立Answer Auditor | A/B均无新增正确，调用/输出显著增加 | 自审路线停止 |
+| `askdata_minimal_agent.py` | AskData profiling/linking/fewshot/3候选/majority实现 | 同30题候选池4/30、最终3/30，90/90可执行 | 论文方法对照，不进入生产 |
 
 旁路评测均以“原v2.7错题”为起点，不能直接外推完整dev总分；正式集成前至少需要正确题对照、规则/模块消融和同题头对头。
 

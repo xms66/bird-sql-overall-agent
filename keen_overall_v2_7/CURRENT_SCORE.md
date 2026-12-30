@@ -35,3 +35,5 @@
 **v2.7.2 Answer Contract First：** 同30双错题先解析答案列/表示/公式，再让Answer Agent求值；目标答案正确1→3/30（Q63/Q807/Q1375），最终SQL3/30，SQL复现目标仍29/30。有效但幅度有限，不并入生产。
 
 **Answer-First饱和验证：** 独立B组纯2.7.1为0/30、2.7.2为3/30；2.7.3交付物作用域A组3→5/B组仍3；2.7.4同模型Auditor A/B均无增量且成本显著上升。保留Answer Contract/Realizer组件，停止单目标Answer-First继续微调。
+
+**AskData-style极简实现：** 同30题五路schema linking+literal修订+train few-shot+3候选+多数票：候选池4/30、最终3/30，90/90可执行。未超过约束极简Agent，Q1020少数正确候选被多数票压过；不并入生产。

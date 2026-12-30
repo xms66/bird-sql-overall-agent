@@ -169,7 +169,7 @@ def main() -> None:
         "candidate_total": total_candidates,
         "candidate_executable": sum(x["candidate_executable"] for x in details),
         "questions_with_candidate_revision": sum(
-            x["final_changed_from_first"] for x in details
+            bool(x["final_changed_from_first"]) for x in details
         ),
         "questions_with_result_distinct_from_prior": sum(
             x["contains_result_distinct_from_prior"] for x in details
